@@ -1,0 +1,15 @@
+{
+  "/(site)/clubs/[id]/apply/page": "/clubs/[id]/apply",
+  "/(site)/clubs/[id]/page": "/clubs/[id]",
+  "/(site)/clubs/page": "/clubs",
+  "/(site)/events/[id]/page": "/events/[id]",
+  "/(site)/events/page": "/events",
+  "/(site)/page": "/",
+  "/(site)/profile/page": "/profile",
+  "/(site)/sign-in/page": "/sign-in",
+  "/(site)/sign-up/page": "/sign-up",
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/admin/page": "/admin",
+  "/club-admin/page": "/club-admin"
+}

@@ -1,0 +1,15 @@
+{
+  "/(site)/clubs/[id]/apply/page": "app/(site)/clubs/[id]/apply/page.js",
+  "/(site)/clubs/[id]/page": "app/(site)/clubs/[id]/page.js",
+  "/(site)/clubs/page": "app/(site)/clubs/page.js",
+  "/(site)/events/[id]/page": "app/(site)/events/[id]/page.js",
+  "/(site)/events/page": "app/(site)/events/page.js",
+  "/(site)/page": "app/(site)/page.js",
+  "/(site)/profile/page": "app/(site)/profile/page.js",
+  "/(site)/sign-in/page": "app/(site)/sign-in/page.js",
+  "/(site)/sign-up/page": "app/(site)/sign-up/page.js",
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/admin/page": "app/admin/page.js",
+  "/club-admin/page": "app/club-admin/page.js"
+}
