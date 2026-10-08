@@ -1,0 +1,9 @@
+{
+  "/(site)/clubs/[id]/page": "app/(site)/clubs/[id]/page.js",
+  "/(site)/clubs/page": "app/(site)/clubs/page.js",
+  "/(site)/events/[id]/page": "app/(site)/events/[id]/page.js",
+  "/(site)/events/page": "app/(site)/events/page.js",
+  "/(site)/page": "app/(site)/page.js",
+  "/(site)/sign-in/page": "app/(site)/sign-in/page.js",
+  "/(site)/sign-up/page": "app/(site)/sign-up/page.js"
+}
