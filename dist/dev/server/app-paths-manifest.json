@@ -4,6 +4,8 @@
   "/(site)/events/[id]/page": "app/(site)/events/[id]/page.js",
   "/(site)/events/page": "app/(site)/events/page.js",
   "/(site)/page": "app/(site)/page.js",
+  "/(site)/profile/page": "app/(site)/profile/page.js",
   "/(site)/sign-in/page": "app/(site)/sign-in/page.js",
-  "/(site)/sign-up/page": "app/(site)/sign-up/page.js"
+  "/admin/page": "app/admin/page.js",
+  "/club-admin/page": "app/club-admin/page.js"
 }
