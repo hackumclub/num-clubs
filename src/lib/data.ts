@@ -79,3 +79,49 @@ export const reviews: Review[] = [
   { id: "r5", clubId: "hackum", rating: 4, title: "Шинээр эхлэгчдэд тохиромжтой", body: "Програмчлалын мэдлэггүй орсон ч mentor-оор дамжуулан хурдан суралцсан.", author: "Ц. Анужин", avatar: "/assets/0a9bd.png" },
   { id: "r6", clubId: "hackum", rating: 5, title: "Найз нөхөд олсон", body: "Академик амьдралаас гадуур маш хөгжилтэй нийгэмлэг. Бүх хүнд санал болгоно.", author: "Н. Хулан", avatar: "/assets/0a9bd.png" },
 ];
+
+export type Activity = { title: string; body: string };
+
+// What each kind of club usually does, shown on the club page.
+const activitiesByCategory: Record<Category, Activity[]> = {
+  "Шинжлэх ухаан": [
+    { title: "Tech Meetup", body: "Сар бүр гишүүд болон зочин илтгэгчдийн богино илтгэл." },
+    { title: "Workshop", body: "Гар дээр ажиллах практик сургалт, жижиг бүлгээр." },
+    { title: "Hackathon", body: "Баг болж 24–48 цагт бүтээгдэхүүн хийх уралдаан." },
+    { title: "Төсөл", body: "Улирал бүр бодит төсөл дээр хамтран ажиллана." },
+    { title: "Mentor хөтөлбөр", body: "Ахлах курсийнхан шинэ гишүүдийг дагуулж сургана." },
+    { title: "Quiz Night", body: "Сэдэвчилсэн мэдлэгийн тэмцээн, найрсаг уур амьсгалд." },
+  ],
+  Спорт: [
+    { title: "Бэлтгэл", body: "Долоо хоногт тогтмол дасгалжуулагчтай бэлтгэл." },
+    { title: "Лигийн тоглолт", body: "Их сургуулиудын дунд улирлын лигт оролцоно." },
+    { title: "Дотоод тэмцээн", body: "Гишүүдийн дунд сар бүрийн нээлттэй тэмцээн." },
+    { title: "Сонгон шалгаруулалт", body: "Улирлын эхэнд үндсэн багийн шалгаруулалт." },
+    { title: "Фитнесс өдөр", body: "Бие бялдрын ерөнхий бэлтгэл, сунгалт." },
+    { title: "Хамт олны арга хэмжээ", body: "Тоглолт үзэх, аялал, баярын үдэшлэг." },
+  ],
+  Урлаг: [
+    { title: "Студийн цаг", body: "Долоо хоног бүр хамтдаа бүтээх нээлттэй цаг." },
+    { title: "Мастер класс", body: "Мэргэжлийн уран бүтээлчдийн сургалт." },
+    { title: "Тоглолт / Үзэсгэлэн", body: "Улирал бүр гишүүдийн бүтээлийг олонд толилуулна." },
+    { title: "Хамтын төсөл", body: "Бусад клубтэй хамтарсан уран бүтээл." },
+    { title: "Шүүмжийн үдэш", body: "Бие биеийнхээ бүтээлд санал солилцоно." },
+    { title: "Аян", body: "Хотоос гадагш урлагийн аялал, сэдэвт өдөрлөг." },
+  ],
+};
+
+export const activitiesFor = (category: Category) => activitiesByCategory[category];
+
+export type JoinRequest = { id: number; name: string; school: string; why: string; state: "pending" | "ok" | "no" };
+
+/** Demo join requests for the club the demo club president runs. */
+export const joinRequests: JoinRequest[] = [
+  { id: 1, name: "Мөнхзул Б.", school: "ИТС · 1-р курс", why: "Hackathon-д оролцож, баг болж ажиллах туршлага олмоор байна.", state: "pending" },
+  { id: 2, name: "Тэмүүлэн Ц.", school: "МТЭС · 2-р курс", why: "Open source төслүүдэд хувь нэмэр оруулахыг хүсэж байна.", state: "pending" },
+  { id: 3, name: "Оюунчимэг Н.", school: "ШУС · 3-р курс", why: "Өгөгдлийн шинжилгээний чиглэлээр найз нөхөдтэй болох.", state: "pending" },
+];
+
+/** The club the demo club president runs. */
+export const presidentClubId = "hackum";
+
+export const roleLabel = { client: "Оюутан", "club-admin": "Клубын ерөнхийлөгч", admin: "Админ" } as const;

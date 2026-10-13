@@ -6,7 +6,7 @@ export default function ClubLogo({ club, size = 40 }: { club: Club; size?: numbe
     <img src={club.logo} alt="" width={size} height={size} className="shrink-0 rounded-lg object-cover" style={{ width: size, height: size }} />
   ) : (
     <span
-      className="grid shrink-0 place-items-center rounded-lg bg-ink-2 font-semibold text-white"
+      className="grid shrink-0 place-items-center rounded-lg bg-[#2c2c2c] font-semibold text-white"
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {club.name[0]}

@@ -9,7 +9,7 @@ export function Logo({ className = "" }: { className?: string }) {
   return (
     <Link
       href="/"
-      className={`font-logo text-[40px] leading-none tracking-[-1.2px] text-ink ${className}`}
+      className={`font-logo text-[32px] leading-none tracking-[-1.2px] text-ink sm:text-[40px] ${className}`}
     >
       Club
     </Link>
@@ -50,10 +50,10 @@ export default function Header() {
         : null
   return (
     <header className="sticky top-0 z-30 px-2 pt-2 md:px-4 md:pt-4">
-      <div className="site-header mx-auto flex max-w-[1280px] items-center gap-4 rounded-2xl px-4 py-3 md:gap-6 md:px-6">
+      <div className="site-header mx-auto flex max-w-[1280px] items-center gap-2 rounded-2xl px-3 py-3 sm:gap-4 sm:px-4 md:gap-6 md:px-6">
         <Logo />
         <div className="flex-1" />
-        <nav className="flex items-center gap-1">
+        <nav className="flex items-center gap-0.5 sm:gap-1">
           <Pill href="/clubs" active={path.startsWith("/clubs")}>
             Клуб
           </Pill>
@@ -63,13 +63,13 @@ export default function Header() {
           {dash && (
             <Link
               href={dash.href}
-              className="ml-2 rounded-lg bg-ink-2 px-3 py-1.5 text-base leading-none text-white transition-colors hover:bg-black"
+              className="btn ml-2 hidden !px-3 !py-1.5 leading-none sm:inline-flex"
             >
               {dash.label}
             </Link>
           )}
         </nav>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3">
           <ThemeToggle compact />
           {ready && user ? (
             <>
@@ -93,14 +93,30 @@ export default function Header() {
           ) : (
             ready && (
               <>
-                <Link href="/sign-in" className="btn-ghost !px-4 !py-2">
-                  Нэвтрэх
+                {/* Icon-only on phones so both buttons fit; text from sm up. */}
+                <Link
+                  href="/sign-in"
+                  aria-label="Нэвтрэх"
+                  className="btn-ghost size-9 !p-0 sm:size-auto sm:!px-4 sm:!py-2"
+                >
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="sm:hidden">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                    <path d="M10 17l5-5-5-5" />
+                    <path d="M15 12H3" />
+                  </svg>
+                  <span className="hidden sm:inline">Нэвтрэх</span>
                 </Link>
                 <Link
                   href="/sign-up"
-                  className="btn hidden !px-4 !py-2 sm:inline-flex"
+                  aria-label="Бүртгүүлэх"
+                  className="btn size-9 !p-0 sm:size-auto sm:!px-4 sm:!py-2"
                 >
-                  Бүртгүүлэх
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="sm:hidden">
+                    <circle cx="9" cy="8" r="4" />
+                    <path d="M2 21a7 7 0 0 1 14 0" />
+                    <path d="M19 8v6M16 11h6" />
+                  </svg>
+                  <span className="hidden sm:inline">Бүртгүүлэх</span>
                 </Link>
               </>
             )

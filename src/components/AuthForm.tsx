@@ -6,7 +6,7 @@ import { homeFor, Role, useAuth } from "@/lib/auth";
 
 const roles: { id: Role; label: string }[] = [
   { id: "client", label: "Оюутан" },
-  { id: "club-admin", label: "Клубын админ" },
+  { id: "club-admin", label: "Клубын ерөнхийлөгч" },
   { id: "admin", label: "Админ" },
 ];
 

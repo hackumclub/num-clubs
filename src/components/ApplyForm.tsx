@@ -11,7 +11,7 @@ export default function ApplyForm({ clubId }: { clubId: string }) {
     return (
       <div role="status" className="w-full rounded-lg bg-white p-10 text-center">
         <p className="text-2xl font-semibold">Таны хүсэлт илгээгдлээ</p>
-        <p className="mt-2 text-mute">Клубын админ хүсэлтийг шалгаад 3 хоногийн дотор хариу өгнө.</p>
+        <p className="mt-2 text-mute">Клубын ерөнхийлөгч хүсэлтийг шалгаад 3 хоногийн дотор хариу өгнө.</p>
         <Link href={`/clubs/${clubId}`} className="btn-ghost mt-6">Клуб руу буцах</Link>
       </div>
     );

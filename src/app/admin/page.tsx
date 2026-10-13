@@ -6,9 +6,9 @@ import { clubs as seed } from "@/lib/data";
 const tabs = ["Тойм", "Клубууд", "Хэрэглэгчид", "Ангилал"];
 const users = [
   ["Гантулга Энхжин", "gantulga@num.edu.mn", "Оюутан", "ИТС"],
-  ["Болормаа Д.", "bolormaa@num.edu.mn", "Клубын админ", "БС"],
+  ["Болормаа Д.", "bolormaa@num.edu.mn", "Клубын ерөнхийлөгч", "БС"],
   ["Төмөрхүү Б.", "tumurkhuu@num.edu.mn", "Оюутан", "МТЭС"],
-  ["Саруул О.", "saruul@num.edu.mn", "Клубын админ", "ИТС"],
+  ["Саруул О.", "saruul@num.edu.mn", "Клубын ерөнхийлөгч", "ИТС"],
   ["Анужин Г.", "anujin@num.edu.mn", "Оюутан", "ХЗС"],
 ];
 

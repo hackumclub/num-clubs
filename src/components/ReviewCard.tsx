@@ -7,7 +7,7 @@ export default function ReviewCard({ review }: { review: Review }) {
       <div className="flex gap-0.5" role="img" aria-label={`${review.rating} од`}>
         {[1, 2, 3, 4, 5].map((i) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={i} src="/assets/763e5.svg" alt="" width={20} height={20} className={i > review.rating ? "opacity-20" : ""} />
+          <img key={i} src="/assets/763e5.svg" alt="" width={20} height={20} className={`review-star ${i > review.rating ? "opacity-20" : ""}`} />
         ))}
       </div>
       <figcaption className="sr-only">{review.author}</figcaption>

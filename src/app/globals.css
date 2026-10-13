@@ -3,6 +3,11 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-logo: var(--font-leckerli), cursive;
+}
+
+/* Colors are not "inline" so utilities like text-ink and border-line read the CSS variable,
+   which html.dark overrides below. */
+@theme {
   --color-ink: #1e1e1e;
   --color-ink-2: #2c2c2c;
   --color-mute: #757575;
@@ -46,6 +51,20 @@ html.dark .btn-ghost { background: #191d26; border-color: #3d4555; }
 html.dark .chip { background: #2e3544; color: #f5f7fb; }
 html.dark .bg-\[\#e4eaff\] { background-color: #1c2541 !important; }
 html.dark .hero-panel { color: #fff; }
+/* White icons sit on bg-ink-2 circles, which turn light in dark mode; dark footer icons sit on a dark footer. */
+html.dark .bg-ink-2 > img, html.dark footer img, html.dark .review-star { filter: invert(1); }
+
+/* Status pills: green = approved/active, amber = waiting, grey = declined/closed. */
+.pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 999px; padding: 0.25rem 0.625rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.pill::before { content: ""; width: 0.375rem; height: 0.375rem; border-radius: 999px; background: currentColor; }
+.pill-ok { background: #e3f9e5; color: #17692a; }
+.pill-wait { background: #fff4d6; color: #8a5a00; }
+.pill-no { background: var(--color-wash); color: var(--color-mute); }
+html.dark .pill-ok { background: #173523; color: #8ee6a3; }
+html.dark .pill-wait { background: #3a2f12; color: #f5cf6b; }
+
+.num-badge { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; background: #e4eaff; color: #1d3fae; font-size: 0.875rem; font-weight: 700; }
+html.dark .num-badge { background: #24305a; color: #c9d6ff; }
 
 .site-header {
   background: rgb(255 255 255 / 0.78);
@@ -78,7 +97,11 @@ html.dark .form-panel { background: rgb(25 29 38 / 0.9); border-color: #3a4355; 
 .hero-glow-two { width: 21rem; height: 21rem; left: 42%; top: -9rem; background: rgb(255 255 255 / 0.12); }
 
 /* Hero lines start hidden and are revealed by HeroMotion (GSAP). Only hidden when JS can run, so no-JS visitors still see them. */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) { .hero-entrance { visibility: hidden; } }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .hero-entrance { visibility: hidden; animation: hero-failsafe 0s 2.5s forwards; }
+}
+/* Safety net: if JavaScript fails to load, the hero still appears after 2.5s instead of staying hidden. */
+@keyframes hero-failsafe { to { visibility: visible; } }
 
 .hero-button-primary, .hero-button-secondary { display: inline-flex; align-items: center; gap: 0.65rem; border-radius: 999px; padding: 0.9rem 1.4rem; font-size: 0.95rem; font-weight: 700; transition: transform 220ms ease, box-shadow 220ms ease, background-color 220ms ease; }
 .hero-button-primary { color: #15318c; background: #fff; box-shadow: 0 12px 22px -13px rgb(3 17 79 / 0.8); }
