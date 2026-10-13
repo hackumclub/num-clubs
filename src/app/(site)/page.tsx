@@ -4,6 +4,7 @@ import ClubCard from "@/components/ClubCard"
 import EventCard from "@/components/EventCard"
 import Reveal from "@/components/Reveal"
 import RotatingWord from "@/components/RotatingWord"
+import HeroMotion from "@/components/motion/HeroMotion"
 import { clubs, events } from "@/lib/data"
 
 export default function Home() {
@@ -12,7 +13,7 @@ export default function Home() {
   return (
     <>
       <section className="px-2 pt-2 md:px-4 md:pt-4">
-        <div className="hero-panel relative isolate overflow-hidden rounded-[28px] px-6 pb-16 pt-20 text-white md:min-h-[min(760px,calc(100vh-120px))] md:rounded-[40px] md:px-12 md:pt-28">
+        <HeroMotion className="hero-panel relative isolate overflow-hidden rounded-[28px] px-6 pb-16 pt-20 text-white md:min-h-[min(760px,calc(100vh-120px))] md:rounded-[40px] md:px-12 md:pt-28">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/assets/27c30.png"
@@ -26,14 +27,14 @@ export default function Home() {
             <p className="hero-entrance text-sm font-bold uppercase tracking-[0.16em] text-white/70">
               NUM university community
             </p>
-            <h1 className="hero-entrance hero-entrance-delay-1 mt-5 max-w-[10ch] text-[clamp(3.2rem,8.7vw,7.5rem)] font-black leading-[0.88] tracking-[-0.075em]">
+            <h1 className="hero-entrance mt-5 max-w-[10ch] text-[clamp(3.2rem,8.7vw,7.5rem)] font-black leading-[0.88] tracking-[-0.075em]">
               Find your people. Make your mark.
             </h1>
-            <p className="hero-entrance hero-entrance-delay-2 mt-7 max-w-[43ch] text-lg leading-relaxed text-white/80 md:text-xl">
+            <p className="hero-entrance mt-7 max-w-[43ch] text-lg leading-relaxed text-white/80 md:text-xl">
               Өөрийн сонирхол, ур чадварт тохирсон клубээ олж, хамтдаа{" "}
               <RotatingWord words={["суралц", "бүтээ", "тэмц", "холбогд"]} />.
             </p>
-            <div className="hero-entrance hero-entrance-delay-3 mt-8 flex flex-wrap gap-3">
+            <div className="hero-entrance mt-8 flex flex-wrap gap-3">
               <Link href="/clubs" className="hero-button-primary">
                 Клубүүдийг нээх <span aria-hidden="true">↗</span>
               </Link>
@@ -41,7 +42,7 @@ export default function Home() {
                 Эвентүүдийг үзэх
               </Link>
             </div>
-            <div className="hero-entrance hero-entrance-delay-4 mt-12 max-w-3xl">
+            <div className="hero-entrance mt-12 max-w-3xl">
               <HeroSearch />
             </div>
           </div>
@@ -67,7 +68,7 @@ export default function Home() {
               ИТС, 3-р байр
             </div>
           </div>
-        </div>
+        </HeroMotion>
       </section>
 
       <section className="mx-auto grid max-w-[1200px] gap-10 px-6 py-24 md:grid-cols-[1.1fr_0.9fr] md:items-end md:py-32">

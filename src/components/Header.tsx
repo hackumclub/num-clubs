@@ -1,4 +1,5 @@
 "use client"
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useAuth } from "@/lib/auth"
@@ -77,7 +78,7 @@ export default function Header() {
                 aria-label={`${user.name} — профайл`}
                 className="grid size-8 place-items-center rounded-full bg-ink-2 transition-colors hover:bg-black"
               >
-                <img src="/assets/7585c.svg" alt="" width={20} height={20} />
+                <Image src="/assets/7585c.svg" alt="" width={20} height={20} unoptimized />
               </Link>
               <button
                 onClick={() => {

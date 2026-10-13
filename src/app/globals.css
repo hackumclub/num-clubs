@@ -74,14 +74,11 @@ html.dark .form-panel { background: rgb(25 29 38 / 0.9); border-color: #3a4355; 
 }
 
 .hero-glow { position: absolute; border-radius: 999px; filter: blur(2px); pointer-events: none; }
-.hero-glow-one { width: 35rem; height: 35rem; right: -12rem; bottom: -17rem; background: rgb(174 234 255 / 0.26); animation: glow-shift 9s ease-in-out infinite alternate; }
-.hero-glow-two { width: 21rem; height: 21rem; left: 42%; top: -9rem; background: rgb(255 255 255 / 0.12); animation: glow-shift 12s ease-in-out infinite alternate-reverse; }
+.hero-glow-one { width: 35rem; height: 35rem; right: -12rem; bottom: -17rem; background: rgb(174 234 255 / 0.26); }
+.hero-glow-two { width: 21rem; height: 21rem; left: 42%; top: -9rem; background: rgb(255 255 255 / 0.12); }
 
-.hero-entrance { animation: hero-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.hero-entrance-delay-1 { animation-delay: 80ms; }
-.hero-entrance-delay-2 { animation-delay: 160ms; }
-.hero-entrance-delay-3 { animation-delay: 240ms; }
-.hero-entrance-delay-4 { animation-delay: 320ms; }
+/* Hero lines start hidden and are revealed by HeroMotion (GSAP). Only hidden when JS can run, so no-JS visitors still see them. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) { .hero-entrance { visibility: hidden; } }
 
 .hero-button-primary, .hero-button-secondary { display: inline-flex; align-items: center; gap: 0.65rem; border-radius: 999px; padding: 0.9rem 1.4rem; font-size: 0.95rem; font-weight: 700; transition: transform 220ms ease, box-shadow 220ms ease, background-color 220ms ease; }
 .hero-button-primary { color: #15318c; background: #fff; box-shadow: 0 12px 22px -13px rgb(3 17 79 / 0.8); }
@@ -90,28 +87,19 @@ html.dark .form-panel { background: rgb(25 29 38 / 0.9); border-color: #3a4355; 
 
 .hero-orbit { position: absolute; display: none; align-items: center; gap: 0.55rem; border: 1px solid rgb(255 255 255 / 0.18); border-radius: 999px; padding: 0.7rem 1rem; color: rgb(255 255 255 / 0.8); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; background: rgb(11 28 98 / 0.28); backdrop-filter: blur(12px); }
 .hero-orbit span { color: #baff95; font-size: 1.1rem; line-height: 0; }
-.hero-orbit-top { top: 16%; right: 7%; transform: rotate(9deg); animation: float 5s ease-in-out infinite; }
-.hero-orbit-bottom { right: 34%; bottom: 15%; transform: rotate(-8deg); animation: float-reverse 6.5s ease-in-out infinite; }
-.hero-club-card { position: absolute; right: 8%; bottom: 12%; display: none; width: 220px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 22px; padding: 1.25rem; color: #fff; background: linear-gradient(140deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.08)); box-shadow: 0 20px 45px -22px rgb(4 16 70 / 0.9); backdrop-filter: blur(14px); transform: rotate(-7deg); animation: float 6s 0.6s ease-in-out infinite; }
+.hero-orbit-top { top: 16%; right: 7%; transform: rotate(9deg); }
+.hero-orbit-bottom { right: 34%; bottom: 15%; transform: rotate(-8deg); }
+.hero-club-card { position: absolute; right: 8%; bottom: 12%; display: none; width: 220px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 22px; padding: 1.25rem; color: #fff; background: linear-gradient(140deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.08)); box-shadow: 0 20px 45px -22px rgb(4 16 70 / 0.9); backdrop-filter: blur(14px); transform: rotate(-7deg); }
 @media (min-width: 900px) { .hero-orbit, .hero-club-card { display: flex; } .hero-club-card { display: block; } }
 
 .rotating-word { display: inline-grid; min-width: 5.2ch; color: #c7ff99; font-weight: 700; }
-.rotating-word > span { grid-area: 1 / 1; animation: word-in 260ms ease-out both; }
+.rotating-word > span { grid-area: 1 / 1; }
 
 .eyebrow { color: var(--color-mute); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.15em; }
-.scroll-reveal { opacity: 0; transform: translateY(22px); transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1), transform 650ms cubic-bezier(0.22, 1, 0.36, 1); }
-.scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
 
-@keyframes hero-rise { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -14px; } }
-@keyframes float-reverse { 0%, 100% { translate: 0 0; } 50% { translate: 0 12px; } }
-@keyframes glow-shift { from { transform: scale(0.94) translate3d(-3%, 2%, 0); opacity: 0.65; } to { transform: scale(1.08) translate3d(4%, -3%, 0); opacity: 1; } }
-@keyframes word-in { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: translateY(0); } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .hero-entrance, .hero-glow-one, .hero-glow-two, .hero-orbit, .hero-club-card, .rotating-word > span { animation: none; }
-  .scroll-reveal { opacity: 1; transform: none; transition: none; }
   .hero-button-primary, .hero-button-secondary { transition: none; }
   .card-lift:hover, .theme-toggle:hover { transform: none; }
 }

@@ -1,12 +1,39 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 
 type Theme = "light" | "dark"
 
-function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle("dark", theme === "dark")
-  localStorage.setItem("club-theme", theme)
+// The theme lives in localStorage (falling back to the OS setting); read it through
+// useSyncExternalStore so it stays in sync across tabs and with OS changes.
+const KEY = "club-theme"
+const DARK_QUERY = "(prefers-color-scheme: dark)"
+const listeners = new Set<() => void>()
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange)
+  const media = window.matchMedia(DARK_QUERY)
+  const onStorage = (e: StorageEvent) => e.key === KEY && onChange()
+  media.addEventListener("change", onChange)
+  window.addEventListener("storage", onStorage)
+  return () => {
+    listeners.delete(onChange)
+    media.removeEventListener("change", onChange)
+    window.removeEventListener("storage", onStorage)
+  }
+}
+
+function getTheme(): Theme {
+  const saved = localStorage.getItem(KEY)
+  if (saved === "light" || saved === "dark") return saved
+  return window.matchMedia(DARK_QUERY).matches ? "dark" : "light"
+}
+
+const getServerTheme = (): Theme => "light"
+
+function setTheme(theme: Theme) {
+  localStorage.setItem(KEY, theme)
+  listeners.forEach((l) => l())
 }
 
 export default function ThemeToggle({
@@ -14,24 +41,14 @@ export default function ThemeToggle({
 }: {
   compact?: boolean
 }) {
-  const [theme, setTheme] = useState<Theme>("light")
+  const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme)
 
+  // Keep the <html> class in step with the current theme.
   useEffect(() => {
-    const saved = localStorage.getItem("club-theme") as Theme | null
-    const next =
-      saved ??
-      (window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light")
-    setTheme(next)
-    applyTheme(next)
-  }, [])
+    document.documentElement.classList.toggle("dark", theme === "dark")
+  }, [theme])
 
-  const toggle = () => {
-    const next = theme === "light" ? "dark" : "light"
-    setTheme(next)
-    applyTheme(next)
-  }
+  const toggle = () => setTheme(theme === "light" ? "dark" : "light")
 
   return (
     <button
