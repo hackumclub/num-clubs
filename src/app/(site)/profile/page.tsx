@@ -17,7 +17,7 @@ export default function Profile() {
       </div>
     );
 
-  return (
+  return (  
     <>
       <ProfileHero user={user} />
       {user.role === "client" && <StudentProfile />}

@@ -81,9 +81,8 @@ export default function Header() {
                 <Image src="/assets/7585c.svg" alt="" width={20} height={20} unoptimized />
               </Link>
               <button
-                onClick={() => {
-                  signOut()
-                  router.push("/")
+                onClick={async () => {
+                  if (await signOut()) router.push("/")
                 }}
                 className="hidden text-sm text-mute hover:text-ink sm:block"
               >

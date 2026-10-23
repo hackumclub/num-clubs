@@ -44,7 +44,7 @@ export default function DashShell({ role, title, tabs, tab, setTab, children }: 
         <div className="mt-auto hidden text-sm lg:block">
           <p className="font-semibold">{user.name}</p>
           <Link href="/" className="block py-1 text-mute hover:text-ink">← Сайт руу буцах</Link>
-          <button onClick={() => { signOut(); router.push("/"); }} className="py-1 text-mute hover:text-ink">Гарах</button>
+          <button onClick={async () => { if (await signOut()) router.push("/"); }} className="py-1 text-mute hover:text-ink">Гарах</button>
         </div>
       </aside>
       <main className="min-w-0 p-5 md:p-10">

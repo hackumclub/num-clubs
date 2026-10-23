@@ -1,62 +1,33 @@
 "use client";
-import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 
-export type Role = "client" | "club-admin" | "admin";
-export type User = { name: string; role: Role };
+import { createContext, useContext, type ReactNode } from "react";
+import { useAuthStore } from "@/providers/auth-provider";
+import { useLogout } from "@/hooks/auth";
+import { toProfileUser, type User } from "@/lib/auth/profile-user";
 
-const Ctx = createContext<{ user: User | null; ready: boolean; signIn: (u: User) => void; signOut: () => void }>({
-  user: null,
-  ready: false,
-  signIn: () => {},
-  signOut: () => {},
-});
+export type { Role, User } from "@/lib/auth/profile-user";
 
-// The signed-in user lives in localStorage; read it through useSyncExternalStore so
-// the server render and first client render agree, and other tabs stay in sync.
-const KEY = "club-user";
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
+const Ctx = createContext<{
+  user: User | null;
+  ready: boolean;
+  signOut: () => Promise<boolean>;
+} | null>(null);
 
-function subscribe(onChange: () => void) {
-  listeners.add(onChange);
-  const onStorage = (e: StorageEvent) => e.key === KEY && onChange();
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-const getRaw = () => localStorage.getItem(KEY);
-const getServerRaw = () => null;
+// Keep the existing UI contract while using only the Supabase-backed store.
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const access = useAuthStore((state) => state.access);
+  const ready = useAuthStore((state) => state.ready);
+  const signOut = useLogout();
+  const user = toProfileUser(currentUser, access);
 
-const noopSubscribe = () => () => {};
-
-function parseUser(raw: string | null): User | null {
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as User;
-  } catch {
-    return null;
-  }
+  return <Ctx.Provider value={{ user, ready, signOut }}>{children}</Ctx.Provider>;
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const raw = useSyncExternalStore(subscribe, getRaw, getServerRaw);
-  // false during the server render and hydration, true once running in the browser.
-  const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const user = useMemo(() => parseUser(raw), [raw]);
-
-  const signIn = (u: User) => {
-    localStorage.setItem(KEY, JSON.stringify(u));
-    notify();
-  };
-  const signOut = () => {
-    localStorage.removeItem(KEY);
-    notify();
-  };
-  return <Ctx.Provider value={{ user, ready, signIn, signOut }}>{children}</Ctx.Provider>;
+export function useAuth() {
+  const context = useContext(Ctx);
+  if (!context) throw new Error("useAuth requires AuthProvider");
+  return context;
 }
 
-export const useAuth = () => useContext(Ctx);
-
-export const homeFor = (r: Role) => (r === "admin" ? "/admin" : r === "club-admin" ? "/club-admin" : "/profile");
+export const homeFor = () => "/profile";
