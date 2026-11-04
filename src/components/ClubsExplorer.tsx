@@ -2,7 +2,8 @@
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import ClubCard from "./ClubCard";
-import { categories, clubs, schools } from "@/lib/data";
+import { categories, schools } from "@/lib/data";
+import { useClubViews } from "@/hooks/use-club";
 
 function Check({ label, on, onChange, count }: { label: string; on: boolean; onChange: () => void; count: number }) {
   return (
@@ -15,6 +16,7 @@ function Check({ label, on, onChange, count }: { label: string; on: boolean; onC
 }
 
 export default function ClubsExplorer() {
+  const clubs = useClubViews();
   const sp = useSearchParams();
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [cats, setCats] = useState<string[]>(sp.get("cat") ? [sp.get("cat")!] : []);
@@ -30,7 +32,7 @@ export default function ClubsExplorer() {
           (!sch.length || sch.includes(c.school)) &&
           (c.name + c.desc + c.tags.join(" ")).toLowerCase().includes(q.trim().toLowerCase()),
       ),
-    [q, cats, sch],
+    [clubs, q, cats, sch],
   );
 
   return (

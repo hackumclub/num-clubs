@@ -16,13 +16,6 @@ export default async function ApplyPage({
   return (
     <div className="form-page">
       <div className="mx-auto flex max-w-[680px] flex-col items-center gap-6">
-        <div className="text-center">
-          <p className="eyebrow">JOIN / {club.category}</p>
-          <h1 className="mt-3 text-[clamp(2.7rem,7vw,4.5rem)] font-black leading-none tracking-[-0.07em]">
-            Нэгдээрэй.
-          </h1>
-          <p className="mt-4 text-xl text-mute">{club.name}</p>
-        </div>
         <ApplyForm clubId={club.id} />
       </div>
     </div>

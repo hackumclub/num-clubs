@@ -3,6 +3,7 @@ import { Inter, Leckerli_One } from "next/font/google";
 import { AuthProvider } from "@/lib/auth";
 import { readAuthState } from "@/lib/auth/access";
 import { AuthProvider as SupabaseAuthProvider } from "@/providers/auth-provider";
+import ClubStoreHydrator from "@/components/ClubStoreHydrator";
 
 import "./globals.css";
 
@@ -37,6 +38,7 @@ export default async function RootLayout({
           {children}
           </AuthProvider>
         </SupabaseAuthProvider>
+        <ClubStoreHydrator />
       </body>
     </html>
   );

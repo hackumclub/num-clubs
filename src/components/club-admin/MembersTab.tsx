@@ -1,0 +1,385 @@
+"use client";
+
+import { Fragment, useMemo, useState } from "react";
+import { useClubState } from "@/hooks/use-club";
+import { schools } from "@/lib/data";
+import { terms, yearOptions } from "@/lib/club-seed";
+import { downloadCsv, memberAttendance, statusColor, statusMeta, statusOrder, today, uid } from "@/lib/club-ops";
+import { useClubStore } from "@/stores/club.store";
+import type { ClubState, Member, MemberStatus } from "@/types/club";
+import { ConfirmButton, Empty, Field, Panel } from "./ui";
+
+type Filter = MemberStatus | "current" | "attention";
+type Sort = "default" | "name" | "attendance" | "joined";
+const PAGE = 60;
+
+export default function MembersTab({ clubId }: { clubId: string }) {
+  const s = useClubState(clubId);
+  const update = useClubStore((st) => st.update);
+  const [filter, setFilter] = useState<Filter>("current");
+  const [role, setRole] = useState("all");
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<Sort>("default");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"add" | "roles" | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+
+  const stats = useMemo(() => new Map(s.members.map((m) => [m.id, memberAttendance(s.meetings, m.id)])), [s.members, s.meetings]);
+  const needsAttention = (m: Member) => (m.status === "active" || m.status === "probation") && (stats.get(m.id)?.missedInRow ?? 0) >= 3;
+  const attention = s.members.filter(needsAttention);
+
+  const list = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    const out = s.members.filter(
+      (m) =>
+        (filter === "current" ? m.status !== "left" : filter === "attention" ? needsAttention(m) : m.status === filter) &&
+        (role === "all" || m.role === role) &&
+        (m.name + m.studentId + m.phone).toLowerCase().includes(term),
+    );
+    if (sort === "name") out.sort((a, b) => a.name.localeCompare(b.name, "mn"));
+    if (sort === "joined") out.sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+    if (sort === "attendance") out.sort((a, b) => (stats.get(a.id)?.rate ?? 101) - (stats.get(b.id)?.rate ?? 101));
+    return out;
+    // needsAttention only reads `stats`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.members, filter, role, q, sort, stats]);
+
+  const edit = (fn: (st: ClubState) => ClubState) => update(clubId, fn);
+  const setMembers = (ids: Set<string> | string[], patch: Partial<Member>) => {
+    const set = new Set(ids);
+    edit((st) => ({
+      ...st,
+      members: st.members.map((m) => {
+        if (!set.has(m.id)) return m;
+        const next = { ...m, ...patch };
+        if (patch.status === "leave" && !next.leaveTerm) next.leaveTerm = terms[0];
+        if (patch.status && patch.status !== "leave") next.leaveTerm = "";
+        return next;
+      }),
+    }));
+  };
+  const removeMembers = (ids: string[]) => {
+    const set = new Set(ids);
+    edit((st) => ({ ...st, members: st.members.filter((m) => !set.has(m.id)) }));
+    setSelected(new Set());
+  };
+
+  const allShownSelected = list.length > 0 && list.slice(0, limit).every((m) => selected.has(m.id));
+  const toggle = (id: string) => setSelected((cur) => {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+
+  function exportCsv() {
+    downloadCsv(`gishuud-${clubId}.csv`, [
+      ["Нэр", "Оюутны код", "Сургууль", "Курс", "Үүрэг", "Төлөв", "Чөлөөний хугацаа", "Ирц %", "Утас", "Имэйл", "Элссэн", "Тэмдэглэл"],
+      ...list.map((m) => [m.name, m.studentId, m.school, m.year, m.role, statusMeta[m.status].label, m.leaveTerm, stats.get(m.id)?.rate ?? "", m.phone, m.email, m.joinedAt, m.note]),
+    ]);
+  }
+
+  const cards: { id: Filter; label: string; n: number }[] = [
+    { id: "current", label: "Нийт гишүүн", n: s.members.filter((m) => m.status !== "left").length },
+    ...statusOrder.map((st) => ({ id: st as Filter, label: statusMeta[st].label, n: s.members.filter((m) => m.status === st).length })),
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        {cards.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={filter === c.id}
+            onClick={() => { setFilter(c.id); setLimit(PAGE); }}
+            className={`rounded-2xl border p-4 text-left transition-colors ${filter === c.id ? "border-ink bg-white" : "border-line bg-white hover:border-mute"}`}
+          >
+            <p className="flex items-center gap-2 text-xs text-mute">
+              {c.id !== "current" && <span aria-hidden="true" className="size-2 rounded-full" style={{ background: statusColor[c.id as MemberStatus] }} />}
+              {c.label}
+            </p>
+            <p className="mt-1 text-2xl font-black tracking-tight">{c.n}</p>
+          </button>
+        ))}
+      </div>
+
+      {attention.length > 0 && (
+        <div className="notice-warn flex flex-wrap items-center gap-3 rounded-2xl p-4 text-sm">
+          <p className="flex-1"><b>{attention.length} гишүүн</b> сүүлийн 3 хуралд дараалан тасалсан.</p>
+          <button type="button" onClick={() => setFilter("attention")} className="font-semibold underline underline-offset-4">Харах</button>
+          <button type="button" onClick={() => setMembers(attention.map((m) => m.id), { status: "inactive" })} className="rounded-lg bg-[#7a5200] px-3 py-1.5 font-semibold text-white">
+            Бүгдийг «Идэвхгүй» болгох
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, код, утсаар хайх…" aria-label="Хайх" className="input input-sm !w-64" />
+        <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Үүрэг" className="input input-sm !w-auto">
+          <option value="all">Бүх үүрэг</option>
+          {s.roles.map((r) => <option key={r}>{r}</option>)}
+        </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Эрэмбэлэх" className="input input-sm !w-auto">
+          <option value="default">Үндсэн дараалал</option>
+          <option value="name">Нэрээр</option>
+          <option value="attendance">Ирц багаас нь</option>
+          <option value="joined">Шинээр элссэнээс</option>
+        </select>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button type="button" onClick={() => setPanel(panel === "roles" ? null : "roles")} className="btn-ghost !py-2 !text-sm">Үүргүүд</button>
+          <button type="button" onClick={exportCsv} className="btn-ghost !py-2 !text-sm">⤓ CSV</button>
+          <button type="button" onClick={() => setPanel(panel === "add" ? null : "add")} className="btn !py-2 !text-sm">＋ Гишүүн нэмэх</button>
+        </div>
+      </div>
+
+      {panel === "add" && <AddMember roles={s.roles} onClose={() => setPanel(null)} onAdd={(m) => edit((st) => ({ ...st, members: [m, ...st.members] }))} />}
+      {panel === "roles" && <RolesEditor state={s} edit={edit} onClose={() => setPanel(null)} />}
+
+      {selected.size > 0 && (
+        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-3 rounded-2xl bg-[#1f2533] p-3 pl-5 text-sm text-white shadow-lg">
+          <b>{selected.size} сонгосон</b>
+          <select value="" onChange={(e) => e.target.value && setMembers(selected, { status: e.target.value as MemberStatus })} aria-label="Төлөв өөрчлөх" className="rounded-lg bg-white/15 px-2 py-1.5">
+            <option value="" className="text-ink">Төлөв өөрчлөх…</option>
+            {statusOrder.map((st) => <option key={st} value={st} className="text-ink">{statusMeta[st].label}</option>)}
+          </select>
+          <select value="" onChange={(e) => e.target.value && setMembers(selected, { role: e.target.value })} aria-label="Үүрэг өөрчлөх" className="rounded-lg bg-white/15 px-2 py-1.5">
+            <option value="" className="text-ink">Үүрэг өгөх…</option>
+            {s.roles.map((r) => <option key={r} className="text-ink">{r}</option>)}
+          </select>
+          <ConfirmButton onConfirm={() => removeMembers([...selected])} className="text-white/80 hover:text-white">Жагсаалтаас хасах</ConfirmButton>
+          <button type="button" onClick={() => setSelected(new Set())} className="ml-auto text-white/80 hover:text-white">Цуцлах ✕</button>
+        </div>
+      )}
+
+      {list.length ? (
+        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+          <table className="w-full min-w-[860px] text-left text-sm">
+            <thead className="border-b border-line text-xs uppercase tracking-wider text-mute">
+              <tr>
+                <th className="w-10 py-3 pl-4">
+                  <input
+                    type="checkbox"
+                    aria-label="Бүгдийг сонгох"
+                    checked={allShownSelected}
+                    onChange={() => setSelected(allShownSelected ? new Set() : new Set(list.slice(0, limit).map((m) => m.id)))}
+                    className="accent-[#2c2c2c]"
+                  />
+                </th>
+                <th className="px-3 py-3 font-normal">Нэр</th>
+                <th className="px-3 py-3 font-normal">Сургууль</th>
+                <th className="px-3 py-3 font-normal">Үүрэг</th>
+                <th className="px-3 py-3 font-normal">Төлөв</th>
+                <th className="px-3 py-3 font-normal">Ирц</th>
+                <th className="px-3 py-3 font-normal">Элссэн</th>
+                <th className="w-10" />
+              </tr>
+            </thead>
+            <tbody>
+              {list.slice(0, limit).map((m) => {
+                const att = stats.get(m.id);
+                const warn = needsAttention(m);
+                const isOpen = expanded === m.id;
+                return (
+                  <Fragment key={m.id}>
+                    <tr className={`border-b border-line ${selected.has(m.id) ? "bg-wash" : "hover:bg-wash/60"}`}>
+                      <td className="py-2.5 pl-4">
+                        <input type="checkbox" aria-label={`${m.name} сонгох`} checked={selected.has(m.id)} onChange={() => toggle(m.id)} className="accent-[#2c2c2c]" />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <p className="font-semibold">{m.name}</p>
+                        <p className="text-xs text-mute">{m.studentId}</p>
+                      </td>
+                      <td className="px-3 py-2.5 text-mute">{m.school} · {m.year}</td>
+                      <td className="px-3 py-2.5">
+                        <select value={m.role} onChange={(e) => setMembers([m.id], { role: e.target.value })} aria-label={`${m.name}-ийн үүрэг`} className="input input-sm !w-auto !py-1.5">
+                          {!s.roles.includes(m.role) && <option>{m.role}</option>}
+                          {s.roles.map((r) => <option key={r}>{r}</option>)}
+                        </select>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="relative inline-flex items-center">
+                          <select
+                            value={m.status}
+                            onChange={(e) => setMembers([m.id], { status: e.target.value as MemberStatus })}
+                            aria-label={`${m.name}-ийн төлөв`}
+                            className={`pill ${statusMeta[m.status].pill} cursor-pointer appearance-none !pr-6 outline-none`}
+                          >
+                            {statusOrder.map((st) => <option key={st} value={st}>{statusMeta[st].label}</option>)}
+                          </select>
+                          <span aria-hidden="true" className="pointer-events-none absolute right-2 text-[10px] opacity-60">▾</span>
+                          </span>
+                          {m.status === "leave" && (
+                            <select value={m.leaveTerm} onChange={(e) => setMembers([m.id], { leaveTerm: e.target.value })} aria-label="Чөлөөний хугацаа" className="bg-transparent text-xs text-mute outline-none">
+                              {!terms.includes(m.leaveTerm) && m.leaveTerm && <option>{m.leaveTerm}</option>}
+                              {terms.map((t) => <option key={t}>{t}</option>)}
+                            </select>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {att?.rate === null || !att ? (
+                          <span className="text-mute">—</span>
+                        ) : (
+                          <span className="flex items-center gap-2" title={`${att.total} хурлаас ${att.came}-д ирсэн`}>
+                            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-wash">
+                              <span className="block h-full rounded-full" style={{ width: `${att.rate}%`, background: att.rate >= 75 ? "#22a03b" : att.rate >= 50 ? "#e8a317" : "#d64545" }} />
+                            </span>
+                            <span className="tabular-nums">{att.rate}%</span>
+                            {warn && <span title="Сүүлийн 3 хуралд дараалан тасалсан" className="text-[#c27c00]">⚠</span>}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-mute">{m.joinedAt.replaceAll("-", ".")}</td>
+                      <td className="pr-3">
+                        <button type="button" onClick={() => setExpanded(isOpen ? null : m.id)} aria-expanded={isOpen} aria-label="Дэлгэрэнгүй" className="grid size-8 place-items-center rounded-lg text-mute hover:bg-wash hover:text-ink">
+                          {isOpen ? "▴" : "▾"}
+                        </button>
+                      </td>
+                    </tr>
+                    {isOpen && (
+                      <tr className="border-b border-line bg-wash/50">
+                        <td colSpan={8} className="px-4 py-4">
+                          <MemberDetails m={m} onChange={(patch) => setMembers([m.id], patch)} onRemove={() => removeMembers([m.id])} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+          {list.length > limit && (
+            <button type="button" onClick={() => setLimit(limit + PAGE)} className="w-full border-t border-line py-3 text-sm font-semibold hover:bg-wash">
+              Цааш харуулах ({list.length - limit} үлдсэн)
+            </button>
+          )}
+        </div>
+      ) : (
+        <Empty>Гишүүн олдсонгүй.</Empty>
+      )}
+    </div>
+  );
+}
+
+function MemberDetails({ m, onChange, onRemove }: { m: Member; onChange: (p: Partial<Member>) => void; onRemove: () => void }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Field label="Нэр"><input value={m.name} onChange={(e) => onChange({ name: e.target.value })} className="input input-sm" /></Field>
+      <Field label="Оюутны код"><input value={m.studentId} onChange={(e) => onChange({ studentId: e.target.value })} className="input input-sm" /></Field>
+      <Field label="Утас"><input value={m.phone} onChange={(e) => onChange({ phone: e.target.value })} inputMode="tel" className="input input-sm" /></Field>
+      <Field label="Имэйл"><input value={m.email} onChange={(e) => onChange({ email: e.target.value })} type="email" className="input input-sm" /></Field>
+      <Field label="Сургууль">
+        <select value={m.school} onChange={(e) => onChange({ school: e.target.value })} className="input input-sm">
+          {!(schools as readonly string[]).includes(m.school) && <option>{m.school}</option>}
+          {schools.map((x) => <option key={x}>{x}</option>)}
+        </select>
+      </Field>
+      <Field label="Курс">
+        <select value={m.year} onChange={(e) => onChange({ year: e.target.value })} className="input input-sm">
+          {!yearOptions.includes(m.year) && <option>{m.year}</option>}
+          {yearOptions.map((x) => <option key={x}>{x}</option>)}
+        </select>
+      </Field>
+      <Field label="Элссэн огноо"><input type="date" value={m.joinedAt} onChange={(e) => onChange({ joinedAt: e.target.value })} className="input input-sm" /></Field>
+      {m.status === "leave" ? (
+        <Field label="Чөлөөний хугацаа" hint="Жишээ: 2026 намар">
+          <input value={m.leaveTerm} onChange={(e) => onChange({ leaveTerm: e.target.value })} list="leave-terms" className="input input-sm" />
+          <datalist id="leave-terms">{terms.map((t) => <option key={t} value={t} />)}</datalist>
+        </Field>
+      ) : <div />}
+      <Field label="Тэмдэглэл" className="sm:col-span-2 lg:col-span-3">
+        <input value={m.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Жишээ: Гадаадад солилцоогоор явсан" className="input input-sm" />
+      </Field>
+      <div className="flex items-end justify-end pb-2">
+        <ConfirmButton onConfirm={onRemove}>Жагсаалтаас хасах</ConfirmButton>
+      </div>
+    </div>
+  );
+}
+
+function AddMember({ roles, onAdd, onClose }: { roles: string[]; onAdd: (m: Member) => void; onClose: () => void }) {
+  const blank = { name: "", studentId: "", school: schools[0] as string, year: yearOptions[0], role: "Гишүүн", status: "active" as MemberStatus, phone: "" };
+  const [f, setF] = useState(blank);
+  return (
+    <Panel title="Шинэ гишүүн" actions={<button type="button" onClick={onClose} className="link-btn">Хаах ✕</button>}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onAdd({ ...f, id: uid("m"), leaveTerm: f.status === "leave" ? terms[0] : "", note: "", email: "", joinedAt: today() });
+          setF(blank);
+        }}
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <Field label="Нэр"><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="input input-sm" placeholder="Нэр О." /></Field>
+        <Field label="Оюутны код"><input value={f.studentId} onChange={(e) => setF({ ...f, studentId: e.target.value })} className="input input-sm" /></Field>
+        <Field label="Сургууль">
+          <select value={f.school} onChange={(e) => setF({ ...f, school: e.target.value })} className="input input-sm">{schools.map((x) => <option key={x}>{x}</option>)}</select>
+        </Field>
+        <Field label="Курс">
+          <select value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} className="input input-sm">{yearOptions.map((x) => <option key={x}>{x}</option>)}</select>
+        </Field>
+        <Field label="Үүрэг">
+          <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} className="input input-sm">{roles.map((x) => <option key={x}>{x}</option>)}</select>
+        </Field>
+        <Field label="Төлөв">
+          <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as MemberStatus })} className="input input-sm">
+            {statusOrder.map((st) => <option key={st} value={st}>{statusMeta[st].label}</option>)}
+          </select>
+        </Field>
+        <Field label="Утас"><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} inputMode="tel" className="input input-sm" /></Field>
+        <div className="flex items-end"><button className="btn w-full !py-2 !text-sm">Нэмэх</button></div>
+      </form>
+    </Panel>
+  );
+}
+
+function RolesEditor({ state, edit, onClose }: { state: ClubState; edit: (fn: (s: ClubState) => ClubState) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState("");
+  const usage = (r: string) => state.members.filter((m) => m.role === r).length;
+  const rename = (from: string, to: string) =>
+    edit((s) => ({
+      ...s,
+      roles: s.roles.map((r) => (r === from ? to : r)),
+      members: s.members.map((m) => (m.role === from ? { ...m, role: to } : m)),
+    }));
+  const remove = (r: string) =>
+    edit((s) => {
+      const roles = s.roles.filter((x) => x !== r);
+      const fallback = roles.includes("Гишүүн") ? "Гишүүн" : (roles[0] ?? "Гишүүн");
+      return { ...s, roles: roles.length ? roles : ["Гишүүн"], members: s.members.map((m) => (m.role === r ? { ...m, role: fallback } : m)) };
+    });
+
+  return (
+    <Panel title="Клубын үүргүүд" desc="Нэрийг өөрчлөхөд тухайн үүрэгтэй бүх гишүүнд шинэчлэгдэнэ. Устгавал «Гишүүн» болно." actions={<button type="button" onClick={onClose} className="link-btn">Хаах ✕</button>}>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {state.roles.map((r) => (
+          <li key={r} className="flex items-center gap-2">
+            <input
+              defaultValue={r}
+              onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== r && !state.roles.includes(v)) rename(r, v); else e.target.value = r; }}
+              aria-label="Үүргийн нэр"
+              className="input input-sm"
+            />
+            <span className="w-10 shrink-0 text-right text-xs text-mute" title="Энэ үүрэгтэй гишүүд">{usage(r)}</span>
+            <ConfirmButton onConfirm={() => remove(r)} confirmLabel="?" className="link-btn link-btn-danger px-1">✕</ConfirmButton>
+          </li>
+        ))}
+      </ul>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = draft.trim();
+          if (v && !state.roles.includes(v)) edit((s) => ({ ...s, roles: [...s.roles, v] }));
+          setDraft("");
+        }}
+        className="mt-4 flex gap-2"
+      >
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Шинэ үүрэг, ж: Маркетингийн ахлагч" aria-label="Шинэ үүрэг" className="input input-sm max-w-sm" />
+        <button className="btn-ghost !py-2 !text-sm">Нэмэх</button>
+      </form>
+    </Panel>
+  );
+}

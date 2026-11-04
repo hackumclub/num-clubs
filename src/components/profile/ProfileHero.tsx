@@ -1,10 +1,12 @@
+"use client";
 import Link from "next/link";
-import { getClub, presidentClubId, roleLabel } from "@/lib/data";
+import { presidentClubId, roleLabel } from "@/lib/data";
+import { useClubView } from "@/hooks/use-club";
 import type { User } from "@/lib/auth";
 
 /** Blue banner at the top of the profile: avatar, name, role and the role's main actions. */
 export default function ProfileHero({ user }: { user: User }) {
-  const club = getClub(presidentClubId);
+  const club = useClubView(presidentClubId);
   const details = {
     client: {
       subtitle: "Шинээр нэгдсэн гишүүн",

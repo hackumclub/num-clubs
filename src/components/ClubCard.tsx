@@ -2,9 +2,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Club } from "@/lib/data";
+import { useClubView } from "@/hooks/use-club";
 import ClubLogo from "./ClubLogo";
 
-export default function ClubCard({ club, onLeave }: { club: Club; onLeave?: () => void }) {
+export default function ClubCard({ club: base, onLeave }: { club: Club; onLeave?: () => void }) {
+  // Show the president's latest edits (name, logo, description, member count).
+  const club = useClubView(base.id);
   const [liked, setLiked] = useState(false);
   return (
     <article className="card relative flex flex-col gap-4 p-6">
