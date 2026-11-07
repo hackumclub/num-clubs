@@ -11,8 +11,7 @@ import FormBuilderTab from "@/components/club-admin/FormBuilderTab";
 import ApplicationsTab from "@/components/club-admin/ApplicationsTab";
 import MembersTab from "@/components/club-admin/MembersTab";
 import AttendanceTab from "@/components/club-admin/AttendanceTab";
-import { useClubState, useClubView, useHydrated } from "@/hooks/use-club";
-import { presidentClubId } from "@/lib/data";
+import { useClubState, useClubView, useHydrated, useManagedClub } from "@/hooks/use-club";
 import { SAVE_FAILED_EVENT } from "@/stores/club.store";
 
 const tabs = [
@@ -34,8 +33,18 @@ const subscribe = (cb: () => void) => {
 };
 const readHash = () => window.location.hash.slice(1);
 
+// The club comes from the user's Supabase membership. DashShell shows the sign-in prompt if needed.
 export default function ClubAdminPage() {
-  const clubId = presidentClubId;
+  const managed = useManagedClub();
+  if (managed) return <ClubAdmin clubId={managed.demoId} />;
+  return (
+    <DashShell role="club-admin" title="Клубын ерөнхийлөгч" tabs={[]} tab="" setTab={() => {}}>
+      <p className="text-mute">Таны удирдах клуб олдсонгүй. Админтай холбогдоно уу.</p>
+    </DashShell>
+  );
+}
+
+function ClubAdmin({ clubId }: { clubId: string }) {
   const hash = useSyncExternalStore(subscribe, readHash, () => "");
   const tab = tabs.find((t) => t.id === hash) ?? tabs[0];
   const go = (id: string) => {

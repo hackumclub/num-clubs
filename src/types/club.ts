@@ -136,6 +136,15 @@ export type ClubEvent = Event & { cover?: string };
 
 export type Registrant = { id: string; name: string; phone: string; at: string };
 
+/* ---------- Supabase link ---------- */
+
+// A demo club (static id) matched to its Supabase row by slug.
+export type ClubRecord = {
+  demoId: string;
+  uuid: string;
+  logoUrl?: string;
+};
+
 /* ---------- Whole club ---------- */
 
 export type ClubState = {

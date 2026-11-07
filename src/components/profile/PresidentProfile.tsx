@@ -2,15 +2,15 @@
 import Link from "next/link";
 import ClubLogo from "@/components/ClubLogo";
 import Reveal from "@/components/Reveal";
-import { presidentClubId } from "@/lib/data";
-import { useClubState, useClubView } from "@/hooks/use-club";
+import { useClubState, useClubView, useManagedClubId } from "@/hooks/use-club";
 import { approve, attendees, meetingCounts, memberCount, parseLocal, setApplicationState, takenSeats } from "@/lib/club-ops";
 import { useClubStore } from "@/stores/club.store";
 import { SectionTitle, StatTile } from "./ui";
 
 export default function PresidentProfile() {
-  const club = useClubView(presidentClubId);
-  const s = useClubState(presidentClubId);
+  const clubId = useManagedClubId();
+  const club = useClubView(clubId);
+  const s = useClubState(clubId);
   const update = useClubStore((st) => st.update);
   const now = new Date();
   const upcoming = s.events
@@ -57,8 +57,8 @@ export default function PresidentProfile() {
                   <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-mute">“{String(r.answers.find((a) => a.core === "motivation")?.value)}”</p>
                 )}
                 <div className="mt-4 flex gap-2">
-                  <button onClick={() => update(presidentClubId, (st) => approve(st, r.id))} className="btn flex-1 !py-2 !text-sm">Зөвшөөрөх</button>
-                  <button onClick={() => update(presidentClubId, (st) => setApplicationState(st, r.id, "no"))} className="btn-ghost flex-1 !py-2 !text-sm">Татгалзах</button>
+                  <button onClick={() => update(clubId, (st) => approve(st, r.id))} className="btn flex-1 !py-2 !text-sm">Зөвшөөрөх</button>
+                  <button onClick={() => update(clubId, (st) => setApplicationState(st, r.id, "no"))} className="btn-ghost flex-1 !py-2 !text-sm">Татгалзах</button>
                 </div>
               </Reveal>
             ))}

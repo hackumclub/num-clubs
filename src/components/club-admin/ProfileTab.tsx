@@ -1,9 +1,11 @@
 "use client";
 
-import { useClubState } from "@/hooks/use-club";
+import { useCanUpdateClub, useClubState } from "@/hooks/use-club";
 import { categories, schools, type Category, type School } from "@/lib/data";
 import { heroBackground, themes } from "@/lib/club-ops";
 import { useClubStore } from "@/stores/club.store";
+import { useClubRecord } from "@/providers/club-records-provider";
+import LogoUploader from "./LogoUploader";
 import type { ClubProfile, CoverTheme, Socials } from "@/types/club";
 import { ConfirmButton, Field, ImagePicker, LinesEditor, Panel, SavedNote, TagInput } from "./ui";
 
@@ -16,6 +18,9 @@ const socialFields: { key: keyof Socials; label: string; placeholder: string }[]
 
 export default function ProfileTab({ clubId }: { clubId: string }) {
   const { profile: p } = useClubState(clubId);
+  const record = useClubRecord(clubId); // set when this club exists in Supabase
+  const logo = record?.logoUrl ?? p.logo;
+  const canEditLogo = useCanUpdateClub(record?.uuid);
   const update = useClubStore((s) => s.update);
   const reset = useClubStore((s) => s.reset);
   const set = (patch: Partial<ClubProfile>) => update(clubId, (s) => ({ ...s, profile: { ...s.profile, ...patch } }));
@@ -31,9 +36,9 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
         <div className="relative overflow-hidden rounded-2xl px-6 py-8 text-white" style={heroBackground(p.cover, p.theme)}>
           <div className="flex items-center gap-3">
             <span className="rounded-xl bg-white/95 p-1">
-              {p.logo ? (
+              {logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.logo} alt="" className="size-10 rounded-lg object-cover" />
+                <img src={logo} alt="" className="size-10 rounded-lg object-cover" />
               ) : (
                 <span className="grid size-10 place-items-center rounded-lg bg-[#2c2c2c] font-semibold">{p.name[0]}</span>
               )}
@@ -66,7 +71,11 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
           </div>
           <div>
             <p className="label">Лого</p>
-            <ImagePicker value={p.logo} onChange={(logo) => set({ logo })} kind="logo" maxSide={256} label="Лого" className="aspect-square" />
+            {record ? (
+              <LogoUploader clubUuid={record.uuid} url={record.logoUrl} canEdit={canEditLogo} />
+            ) : (
+              <ImagePicker value={p.logo} onChange={(logo) => set({ logo })} kind="logo" maxSide={256} label="Лого" className="aspect-square" />
+            )}
           </div>
         </div>
       </Panel>

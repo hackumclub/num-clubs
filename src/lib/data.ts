@@ -6,6 +6,7 @@ export const schools: School[] = ["БС", "ИТС", "МТЭС", "УТСОУХН�
 
 export type Club = {
   id: string;
+  slug?: string; // clubs.slug in Supabase; only set for clubs that exist there
   name: string;
   category: Category;
   school: School;
@@ -18,10 +19,10 @@ export type Club = {
 };
 
 export const clubs: Club[] = [
-  { id: "hackum", name: "Hackum students club", category: "Шинжлэх ухаан", school: "ИТС", members: 214, founded: 2019, tags: ["Програмчлал", "Hackathon", "Open source"], desc: "Програмчлал сонирхогч оюутнуудын нийгэмлэг. Сар бүр техникийн уулзалт, улирал бүр hackathon зохион байгуулдаг.", logo: "/assets/52aa6.png", status: "Идэвхтэй" },
+  { id: "hackum", slug: "hackum-club", name: "Hackum students club", category: "Шинжлэх ухаан", school: "ИТС", members: 214, founded: 2019, tags: ["Програмчлал", "Hackathon", "Open source"], desc: "Програмчлал сонирхогч оюутнуудын нийгэмлэг. Сар бүр техникийн уулзалт, улирал бүр hackathon зохион байгуулдаг.", logo: "/assets/52aa6.png", status: "Идэвхтэй" },
   { id: "robotics", name: "Робот технологийн клуб", category: "Шинжлэх ухаан", school: "МТЭС", members: 96, founded: 2017, tags: ["Arduino", "Дрон", "3D хэвлэл"], desc: "Робот, дрон, суулгагдсан системийн төсөл дээр хамтран ажилладаг баг.", status: "Идэвхтэй" },
   { id: "basketball", name: "Сагсан бөмбөгийн клуб", category: "Спорт", school: "БС", members: 128, founded: 2012, tags: ["Лиг", "Бэлтгэл", "Тэмцээн"], desc: "Долоо хоногт гурван удаа бэлтгэл хийж, их сургуулиудын лигт өрсөлддөг.", status: "Идэвхтэй" },
-  { id: "chess", name: "Шатрын клуб", category: "Спорт", school: "ШУС", members: 58, founded: 2015, tags: ["Блиц", "Сургалт"], desc: "Анхан шатнаас мастер түвшин хүртэлх шатарчдад зориулсан тоглолт, сургалт.", status: "Идэвхтэй" },
+  { id: "chess", slug: "chess-num-club", name: "Шатрын клуб", category: "Спорт", school: "ШУС", members: 58, founded: 2015, tags: ["Блиц", "Сургалт"], desc: "Анхан шатнаас мастер түвшин хүртэлх шатарчдад зориулсан тоглолт, сургалт.", status: "Идэвхтэй" },
   { id: "theatre", name: "Жүжиглэхүйн клуб", category: "Урлаг", school: "ХЗС", members: 74, founded: 2014, tags: ["Жүжиг", "Зохиол", "Тайз"], desc: "Улирал бүр нэг бүрэн хэмжээний тоглолт толилуулдаг оюутны театр.", status: "Идэвхтэй" },
   { id: "photo", name: "Гэрэл зургийн клуб", category: "Урлаг", school: "УТСОУХНУС", members: 83, founded: 2016, tags: ["Film", "Гудамжны зураг"], desc: "Хотын гудамжаар зургийн аян хийж, жил бүр үзэсгэлэн гаргадаг.", status: "Идэвхтэй" },
   { id: "astro", name: "Одон орны клуб", category: "Шинжлэх ухаан", school: "ШУС", members: 41, founded: 2020, tags: ["Телескоп", "Одот огторгуй"], desc: "Хоёр долоо хоног тутам нийслэлээс гарч од ажиглах аялал зохион байгуулдаг.", status: "Идэвхтэй" },
