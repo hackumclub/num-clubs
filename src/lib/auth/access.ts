@@ -39,7 +39,11 @@ export async function getUserAccess(
     throw new Error("ACCESS_QUERY_FAILED");
   }
 
-  const systemRole = systemRoleSchema.parse(roleResult.data?.role);
+  // New Auth accounts have baseline student access until an explicit role is assigned.
+  // A failed query is handled above; a malformed existing role still fails validation.
+  const systemRole = roleResult.data
+    ? systemRoleSchema.parse(roleResult.data.role)
+    : "student";
 
   const memberships = z
     .array(membershipSchema)

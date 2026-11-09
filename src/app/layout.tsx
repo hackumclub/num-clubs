@@ -39,7 +39,6 @@ export default async function RootLayout({
     <html lang="mn" className={`${inter.variable} ${leckerli.variable}`}>
       <body>
         <SupabaseAuthProvider initialUser={user} initialAccess={access}>
-          <AuthProvider>{children}</AuthProvider>
           <ClubRecordsProvider records={clubRecords}>
             <AuthProvider>{children}</AuthProvider>
           </ClubRecordsProvider>

@@ -76,3 +76,7 @@ public/assets/       Images and icons
 - **Club data is a demo store.** What a club president edits in `/club-admin` (cover photo, texts, posts and notices, events, the recruitment form, join requests, member statuses, attendance) is saved in the browser's `localStorage` through `src/stores/club.store.ts`, so it is not shared between devices yet. Every change goes through the store's `update` function, which is the one place to swap for Supabase server actions. The signed-in president manages the club in `presidentClubId` (`src/lib/data.ts`).
 - **Don't commit build output.** `.next/`, `node_modules/` and `dist/` are listed in `.gitignore`.
 - If `npm run build` fails with **"Failed to fetch … from Google Fonts"**, the machine can't reach `fonts.googleapis.com`. Check your internet connection, VPN or proxy.
+
+## Supabase sign-up
+
+Бүртгэл болон имэйл баталгаажуулах тохиргоо: [docs/signup.md](docs/signup.md).

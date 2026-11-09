@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/client";
-import { loginAction } from "@/lib/actions/auth";
+import { loginAction, signupAction } from "@/lib/actions/auth";
 import { useAuthStore } from "@/providers/auth-provider";
-import type { LoginRoleT, LoginValuesT } from "@/types/auth";
+import type { LoginRoleT, LoginValuesT, SignupValuesT } from "@/types/auth";
 
 export function useLogin(role: LoginRoleT) {
   const router = useRouter();
@@ -95,4 +95,42 @@ export function useLogout() {
       inFlight.current = false;
     }
   };
+}
+
+export function useSignup() {
+  const router = useRouter();
+  const setAuthState = useAuthStore((state) => state.setAuthState);
+  const inFlight = useRef(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function signup(values: SignupValuesT) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setIsLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await signupAction({ ...values, role: "student" });
+      if (!result.success) {
+        setError(result.error);
+      } else if (result.status === "signed_in") {
+        setAuthState(result.user, result.access);
+        router.replace("/profile");
+        router.refresh();
+      } else {
+        setMessage(result.message);
+        if (result.status === "sign_in_required") router.refresh();
+      }
+      return result;
+    } catch {
+      setError("Холболтын алдаа гарлаа. Дахин оролдоно уу.");
+    } finally {
+      inFlight.current = false;
+      setIsLoading(false);
+    }
+  }
+
+  return { signup, isLoading, error, message };
 }

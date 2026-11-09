@@ -45,3 +45,14 @@ export type LoginResultT =
       error: string;
       sessionCleared: boolean;
     };
+
+export type SignupValuesT = LoginValuesT & {
+  name: string;
+  code: string;
+  confirmPassword: string;
+};
+
+export type SignupResultT =
+  | { success: false; error: string }
+  | { success: true; status: "confirmation_required" | "sign_in_required"; message: string }
+  | { success: true; status: "signed_in"; user: User; access: UserAccessT };

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import type { LoginRoleT, LoginValuesT } from "@/types/auth";
+import type { LoginRoleT, SignupValuesT } from "@/types/auth";
 import { useForm } from "react-hook-form";
 import { loginAction } from "@/lib/actions/auth";
+import { useSignup } from "@/hooks/auth";
 
 import { useAuthStore } from "@/providers/auth-provider";
 
@@ -14,7 +15,9 @@ const roles: { id: LoginRoleT; label: string }[] = [
   { id: "club_admin", label: "Клубын ерөнхийлөгч" },
 ];
 
-export default function AuthForm({ mode }: { mode: "in" | "up" }) {
+export default function AuthForm({ mode, confirmationError = false }: { mode: "in" | "up"; confirmationError?: boolean }) {
+  const up = mode === "up";
+  const signupFlow = useSignup();
   const setAuthState = useAuthStore((state) => state.setAuthState);
 
   const inFlight = useRef(false);
@@ -27,23 +30,30 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
     handleSubmit,
     setError,
     clearErrors,
+    getValues,
+    resetField,
     formState: { errors, isSubmitting },
-  } = useForm<LoginValuesT>({
+  } = useForm<SignupValuesT>({
+    shouldUnregister: true,
     defaultValues: {
       email: "",
       password: "",
+      name: "",
+      code: "",
+      confirmPassword: "",
     },
   });
 
-  async function onSubmit(values: LoginValuesT) {
+  async function onSubmit(values: SignupValuesT) {
     if (inFlight.current) return;
     clearErrors("root");
 
-    if (mode === "up") {
-      setError("root", {
-        message:
-          "Энэ хувилбар зөвхөн нэвтрэлтийг холбоно. Бүртгүүлэх үйлдлийг тусад нь тохируулна уу.",
-      });
+    if (up) {
+      const result = await signupFlow.signup(values);
+      if (result?.success) {
+        resetField("password");
+        resetField("confirmPassword");
+      }
       return;
     }
 
@@ -71,7 +81,6 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
     }
   }
 
-  const up = mode === "up";
   return (
     <div className="bg-wash px-5 py-16">
       <h1 className="text-center text-5xl font-bold tracking-[-0.96px]">
@@ -84,19 +93,19 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
         }}
       >
         <fieldset>
-          <legend className="mb-2 text-sm text-mute">Эрх (демо)</legend>
+          <legend className="mb-2 text-sm text-mute">Эрх</legend>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-wash p-1">
             {roles.map((r) => (
               <button
                 key={r.id}
                 type="button"
-                aria-pressed={role === r.id}
-                disabled={isSubmitting}
+                aria-pressed={(up ? "student" : role) === r.id}
+                disabled={isSubmitting || (up && r.id !== "student")}
                 onClick={() => {
                   setRole(r.id);
                   clearErrors("root");
                 }}
-                className={`rounded-md px-2 py-2 text-sm transition-colors ${role === r.id ? "bg-ink-2 text-white" : "hover:bg-line"}`}
+                className={`rounded-md px-2 py-2 text-sm transition-colors ${(up ? "student" : role) === r.id ? "bg-ink-2 text-white" : "hover:bg-line"}`}
               >
                 {r.label}
               </button>
@@ -105,7 +114,9 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
         </fieldset>
         {up && (
           <input
-            name="name"
+            autoComplete="name"
+            maxLength={100}
+            {...register("name", { required: up ? "Нэрээ оруулна уу." : false })}
             required
             placeholder="Нэр"
             aria-label="Нэр"
@@ -139,7 +150,8 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
 
         {up && (
           <input
-            name="code"
+            maxLength={50}
+            {...register("code", { required: up ? "Оюутны кодоо оруулна уу." : false })}
             required
             placeholder="Оюутны код"
             aria-label="Оюутны код"
@@ -149,7 +161,7 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
         <input
           type={show ? "text" : "password"}
           required
-          minLength={up ? 6 : undefined}
+          minLength={up ? 8 : undefined}
           placeholder="Нууц үг"
           aria-label="Нууц үг"
           className="input"
@@ -171,7 +183,12 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
           <input
             type={show ? "text" : "password"}
             required
-            minLength={6}
+            minLength={8}
+            autoComplete="new-password"
+            {...register("confirmPassword", {
+              required: up ? "Нууц үгээ давтан оруулна уу." : false,
+              validate: (value) => !up || value === getValues("password") || "Давтан нууц үг таарахгүй байна.",
+            })}
             placeholder="Нууц үг давтах"
             aria-label="Нууц үг давтах"
             className="input"
@@ -195,10 +212,17 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
           )}
         </div>
 
+        {up && <p className="text-sm text-mute">Шинэ бүртгэл оюутны эрхтэй байна. Клубийн эрхийг админ олгоно.</p>}
+        {errors.name && <p role="alert">{errors.name.message}</p>}
+        {errors.code && <p role="alert">{errors.code.message}</p>}
+        {errors.confirmPassword && <p role="alert">{errors.confirmPassword.message}</p>}
         {errors.root && <p role="alert">{errors.root.message}</p>}
+        {up && signupFlow.error && <p role="alert">{signupFlow.error}</p>}
+        {up && signupFlow.message && <p role="status" className="text-sm text-mute">{signupFlow.message}</p>}
+        {confirmationError && <p role="alert">Баталгаажуулах холбоос хүчингүй эсвэл хугацаа дууссан байна. Баталгаажуулсан бол нэвтэрнэ үү. Үгүй бол шинэ баталгаажуулах холбоос авах шаардлагатай.</p>}
 
         <button className="btn w-full" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Нэвтэрч байна..." : up ? "Бүртгүүлэх" : "Нэвтрэх"}
+          {isSubmitting ? (up ? "Бүртгүүлж байна..." : "Нэвтэрч байна...") : up ? "Бүртгүүлэх" : "Нэвтрэх"}
         </button>
 
         <p className="text-center text-sm text-mute">

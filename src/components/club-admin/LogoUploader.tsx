@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { setClubLogoAction } from "@/actions/club-logo";
+import { setClubLogoAction } from "@/lib/actions/club-logo";
 import { deleteClubImage, uploadClubImage } from "@/lib/storage/club-media";
 
 // Logo upload for a club that exists in Supabase: compress -> upload -> save path (server action).
