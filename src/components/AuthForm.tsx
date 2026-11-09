@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { LoginRoleT, LoginValuesT } from "@/types/auth";
 import { useForm } from "react-hook-form";
-import { loginAction } from "@/actions/auth";
+import { loginAction } from "@/lib/actions/auth";
 
 import { useAuthStore } from "@/providers/auth-provider";
 
@@ -79,7 +79,9 @@ export default function AuthForm({ mode }: { mode: "in" | "up" }) {
       </h1>
       <form
         className="mx-auto mt-8 flex w-full max-w-[480px] flex-col gap-6 rounded-lg bg-white p-6"
-        onSubmit={(event) => { void handleSubmit(onSubmit)(event); }}
+        onSubmit={(event) => {
+          void handleSubmit(onSubmit)(event);
+        }}
       >
         <fieldset>
           <legend className="mb-2 text-sm text-mute">Эрх (демо)</legend>

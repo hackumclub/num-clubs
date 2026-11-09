@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/client";
-import { loginAction } from "@/actions/auth";
+import { loginAction } from "@/lib/actions/auth";
 import { useAuthStore } from "@/providers/auth-provider";
 import type { LoginRoleT, LoginValuesT } from "@/types/auth";
 
@@ -87,7 +87,9 @@ export function useLogout() {
       router.refresh();
       return true;
     } catch {
-      console.error("Supabase sign-out failed; session was not marked as cleared.");
+      console.error(
+        "Supabase sign-out failed; session was not marked as cleared.",
+      );
       return false;
     } finally {
       inFlight.current = false;

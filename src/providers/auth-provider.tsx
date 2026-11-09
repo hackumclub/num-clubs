@@ -1,11 +1,21 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import type { User } from "@supabase/supabase-js";
 import { useStore } from "zustand";
-import { createAuthStore, type AuthStore, type AuthStoreApi } from "@/stores/auth.store";
+import {
+  createAuthStore,
+  type AuthStore,
+  type AuthStoreApi,
+} from "@/stores/auth.store";
 import { createClient } from "@/lib/supabase/client";
-import { getAuthStateAction } from "@/actions/auth";
+import { getAuthStateAction } from "@/lib/actions/auth";
 import type { UserAccessT } from "@/types/auth";
 
 const AuthStoreContext = createContext<AuthStoreApi | null>(null);
@@ -16,7 +26,11 @@ type AuthProviderProps = {
   initialAccess: UserAccessT | null;
 };
 
-export function AuthProvider({ children, initialUser, initialAccess }: AuthProviderProps) {
+export function AuthProvider({
+  children,
+  initialUser,
+  initialAccess,
+}: AuthProviderProps) {
   const [store] = useState(() => createAuthStore(initialUser, initialAccess));
 
   useEffect(() => {
@@ -30,19 +44,23 @@ export function AuthProvider({ children, initialUser, initialAccess }: AuthProvi
 
     function refreshAccess() {
       const revision = store.getState().revision;
-      void getAuthStateAction().then((snapshot) => {
-        // An old request must not restore a user after logout or account switching.
-        if (active && store.getState().revision === revision) {
-          store.getState().setAuthState(snapshot.user, snapshot.access);
-        }
-      }).catch(() => {
-        if (active && store.getState().revision === revision) {
-          store.getState().setAuthState(store.getState().currentUser, null);
-        }
-      });
+      void getAuthStateAction()
+        .then((snapshot) => {
+          // An old request must not restore a user after logout or account switching.
+          if (active && store.getState().revision === revision) {
+            store.getState().setAuthState(snapshot.user, snapshot.access);
+          }
+        })
+        .catch(() => {
+          if (active && store.getState().revision === revision) {
+            store.getState().setAuthState(store.getState().currentUser, null);
+          }
+        });
     }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "INITIAL_SESSION") return;
       clearTimeout(timer);
       if (!session) {
@@ -69,11 +87,16 @@ export function AuthProvider({ children, initialUser, initialAccess }: AuthProvi
     };
   }, [store]);
 
-  return <AuthStoreContext.Provider value={store}>{children}</AuthStoreContext.Provider>;
+  return (
+    <AuthStoreContext.Provider value={store}>
+      {children}
+    </AuthStoreContext.Provider>
+  );
 }
 
 export function useAuthStore<T>(selector: (state: AuthStore) => T): T {
   const store = useContext(AuthStoreContext);
-  if (!store) throw new Error("useAuthStore нь AuthProvider дотор ашиглагдах ёстой.");
+  if (!store)
+    throw new Error("useAuthStore нь AuthProvider дотор ашиглагдах ёстой.");
   return useStore(store, selector);
 }
