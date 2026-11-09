@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { Logo } from "./Header";
 import { Role, useAuth } from "@/lib/auth";
 
@@ -14,11 +15,22 @@ export function Stat({ label, value, note }: { label: string; value: string | nu
   );
 }
 
-export default function DashShell({ role, title, tabs, tab, setTab, children }: {
+export default function DashShell({ role, title, tabs, tab, setTab, children, badges, sidebarNote, headerActions }: {
   role: Role; title: string; tabs: string[]; tab: string; setTab: (t: string) => void; children: React.ReactNode;
+  /** Small count shown next to a tab, e.g. pending requests. */
+  badges?: Partial<Record<string, number>>;
+  /** Shown under the title in the sidebar, e.g. the club name. */
+  sidebarNote?: React.ReactNode;
+  /** Shown to the right of the page heading. */
+  headerActions?: React.ReactNode;
 }) {
   const { user, ready, signOut } = useAuth();
   const router = useRouter();
+  const activeTab = useRef<HTMLButtonElement>(null);
+  // On phones the tabs are a horizontal strip; keep the open tab in view.
+  useEffect(() => {
+    activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
   if (!ready) return null;
   if (!user || user.role !== role)
     return (
@@ -33,11 +45,19 @@ export default function DashShell({ role, title, tabs, tab, setTab, children }: 
   return (
     <div className="min-h-screen bg-wash lg:grid lg:grid-cols-[240px_1fr]">
       <aside className="flex flex-col gap-6 border-b border-line bg-white p-5 lg:min-h-screen lg:border-b-0 lg:border-r">
-        <div><Logo /><p className="mt-2 text-xs uppercase tracking-widest text-mute">{title}</p></div>
+        <div>
+          <Logo />
+          <p className="mt-2 text-xs uppercase tracking-widest text-mute">{title}</p>
+          {sidebarNote}
+        </div>
         <nav className="flex gap-1 overflow-x-auto lg:flex-col">
           {tabs.map((t) => (
-            <button key={t} onClick={() => setTab(t)} aria-current={tab === t} className={`whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors ${tab === t ? "bg-ink-2 text-white" : "hover:bg-wash"}`}>
-              {t}
+            <button key={t} onClick={() => setTab(t)} aria-current={tab === t} ref={tab === t ? activeTab : undefined}
+              className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors ${tab === t ? "dash-tab-active bg-ink-2 text-white" : "hover:bg-wash"}`}>
+              <span className="flex-1">{t}</span>
+              {!!badges?.[t] && (
+                <span className="grid min-w-5 place-items-center rounded-full bg-[#d64545] px-1.5 text-[11px] font-bold leading-5 text-white">{badges[t]}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -48,7 +68,10 @@ export default function DashShell({ role, title, tabs, tab, setTab, children }: 
         </div>
       </aside>
       <main className="min-w-0 p-5 md:p-10">
-        <h1 className="mb-8 text-3xl font-bold tracking-tight">{tab}</h1>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-3xl font-bold tracking-tight">{tab}</h1>
+          {headerActions}
+        </div>
         {children}
       </main>
     </div>

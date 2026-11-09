@@ -3,6 +3,9 @@ import { Inter, Leckerli_One } from "next/font/google";
 import { AuthProvider } from "@/lib/auth";
 import { readAuthState } from "@/lib/auth/access";
 import { AuthProvider as SupabaseAuthProvider } from "@/providers/auth-provider";
+import { ClubRecordsProvider } from "@/providers/club-records-provider";
+import { getClubRecords } from "@/lib/clubs/records";
+import ClubStoreHydrator from "@/components/ClubStoreHydrator";
 
 import "./globals.css";
 
@@ -27,14 +30,21 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, access } = await readAuthState();
+  const [{ user, access }, clubRecords] = await Promise.all([
+    readAuthState(),
+    getClubRecords(),
+  ]);
 
   return (
     <html lang="mn" className={`${inter.variable} ${leckerli.variable}`}>
       <body>
         <SupabaseAuthProvider initialUser={user} initialAccess={access}>
           <AuthProvider>{children}</AuthProvider>
+          <ClubRecordsProvider records={clubRecords}>
+            <AuthProvider>{children}</AuthProvider>
+          </ClubRecordsProvider>
         </SupabaseAuthProvider>
+        <ClubStoreHydrator />
       </body>
     </html>
   );

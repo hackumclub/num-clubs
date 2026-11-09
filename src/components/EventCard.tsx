@@ -1,15 +1,18 @@
+"use client";
 import Link from "next/link";
-import { Event, getClub, price } from "@/lib/data";
+import { price } from "@/lib/data";
+import { useClubView } from "@/hooks/use-club";
+import type { ClubEvent } from "@/types/club";
 import ClubLogo from "./ClubLogo";
 
-export default function EventCard({ event, onCancel }: { event: Event; onCancel?: () => void }) {
-  const club = getClub(event.clubId)!;
+export default function EventCard({ event, onCancel }: { event: ClubEvent; onCancel?: () => void }) {
+  const club = useClubView(event.clubId);
   const full = event.taken >= event.seats;
   return (
     <article className="card relative flex flex-col p-2">
       <div className="relative h-44 overflow-hidden rounded bg-wash">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/c9492.png" alt="" className="size-full object-cover" />
+        <img src={event.cover ?? "/assets/c9492.png"} alt="" className="size-full object-cover" />
         {full && <span className="absolute right-2 top-2 rounded bg-white px-2 py-1 text-xs">Дүүрсэн</span>}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3">

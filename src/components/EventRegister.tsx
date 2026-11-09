@@ -2,9 +2,12 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import Link from "next/link";
+import { uid } from "@/lib/club-ops";
+import { useClubStore } from "@/stores/club.store";
 
-export default function EventRegister({ full, title }: { full: boolean; title: string }) {
+export default function EventRegister({ full, title, clubId, eventId }: { full: boolean; title: string; clubId: string; eventId: string }) {
   const { user } = useAuth();
+  const update = useClubStore((s) => s.update);
   const [done, setDone] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -19,6 +22,9 @@ export default function EventRegister({ full, title }: { full: boolean; title: s
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        // Saved for the club president's registrant list.
+        const reg = { id: uid("r"), name: (name || user?.name || "").trim(), phone, at: new Date().toISOString() };
+        update(clubId, (s) => ({ ...s, registrations: { ...s.registrations, [eventId]: [...(s.registrations[eventId] ?? []), reg] } }));
         setDone(true);
       }}
       className="flex flex-col gap-4"

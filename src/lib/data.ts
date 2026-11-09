@@ -6,6 +6,7 @@ export const schools: School[] = ["БС", "ИТС", "МТЭС", "УТСОУХН�
 
 export type Club = {
   id: string;
+  slug?: string; // clubs.slug in Supabase; only set for clubs that exist there
   name: string;
   category: Category;
   school: School;
@@ -18,10 +19,10 @@ export type Club = {
 };
 
 export const clubs: Club[] = [
-  { id: "hackum", name: "Hackum students club", category: "Шинжлэх ухаан", school: "ИТС", members: 214, founded: 2019, tags: ["Програмчлал", "Hackathon", "Open source"], desc: "Програмчлал сонирхогч оюутнуудын нийгэмлэг. Сар бүр техникийн уулзалт, улирал бүр hackathon зохион байгуулдаг.", logo: "/assets/52aa6.png", status: "Идэвхтэй" },
+  { id: "hackum", slug: "hackum-club", name: "Hackum students club", category: "Шинжлэх ухаан", school: "ИТС", members: 214, founded: 2019, tags: ["Програмчлал", "Hackathon", "Open source"], desc: "Програмчлал сонирхогч оюутнуудын нийгэмлэг. Сар бүр техникийн уулзалт, улирал бүр hackathon зохион байгуулдаг.", logo: "/assets/52aa6.png", status: "Идэвхтэй" },
   { id: "robotics", name: "Робот технологийн клуб", category: "Шинжлэх ухаан", school: "МТЭС", members: 96, founded: 2017, tags: ["Arduino", "Дрон", "3D хэвлэл"], desc: "Робот, дрон, суулгагдсан системийн төсөл дээр хамтран ажилладаг баг.", status: "Идэвхтэй" },
   { id: "basketball", name: "Сагсан бөмбөгийн клуб", category: "Спорт", school: "БС", members: 128, founded: 2012, tags: ["Лиг", "Бэлтгэл", "Тэмцээн"], desc: "Долоо хоногт гурван удаа бэлтгэл хийж, их сургуулиудын лигт өрсөлддөг.", status: "Идэвхтэй" },
-  { id: "chess", name: "Шатрын клуб", category: "Спорт", school: "ШУС", members: 58, founded: 2015, tags: ["Блиц", "Сургалт"], desc: "Анхан шатнаас мастер түвшин хүртэлх шатарчдад зориулсан тоглолт, сургалт.", status: "Идэвхтэй" },
+  { id: "chess", slug: "chess-num-club", name: "Шатрын клуб", category: "Спорт", school: "ШУС", members: 58, founded: 2015, tags: ["Блиц", "Сургалт"], desc: "Анхан шатнаас мастер түвшин хүртэлх шатарчдад зориулсан тоглолт, сургалт.", status: "Идэвхтэй" },
   { id: "theatre", name: "Жүжиглэхүйн клуб", category: "Урлаг", school: "ХЗС", members: 74, founded: 2014, tags: ["Жүжиг", "Зохиол", "Тайз"], desc: "Улирал бүр нэг бүрэн хэмжээний тоглолт толилуулдаг оюутны театр.", status: "Идэвхтэй" },
   { id: "photo", name: "Гэрэл зургийн клуб", category: "Урлаг", school: "УТСОУХНУС", members: 83, founded: 2016, tags: ["Film", "Гудамжны зураг"], desc: "Хотын гудамжаар зургийн аян хийж, жил бүр үзэсгэлэн гаргадаг.", status: "Идэвхтэй" },
   { id: "astro", name: "Одон орны клуб", category: "Шинжлэх ухаан", school: "ШУС", members: 41, founded: 2020, tags: ["Телескоп", "Одот огторгуй"], desc: "Хоёр долоо хоног тутам нийслэлээс гарч од ажиглах аялал зохион байгуулдаг.", status: "Идэвхтэй" },
@@ -51,18 +52,6 @@ export const events: Event[] = [
   { id: "photo-walk", title: "Photo Walk", clubId: "photo", date: "2026.10.26 10:00", place: "Сүхбаатарын талбай", price: 0, seats: 40, taken: 19, desc: "Хотын төвөөр хоёр цагийн зургийн аян. Камер, утас хоёул болно." },
   { id: "derby", title: "Сургуулийн дерби", clubId: "basketball", date: "2026.11.21 17:00", place: "Спорт цогцолбор", price: 5000, seats: 500, taken: 233, desc: "БС болон МТЭС-ийн багуудын жилийн томоохон тоглолт." },
   { id: "stage", title: "Намрын тоглолт", clubId: "theatre", date: "2026.12.05 18:00", place: "Соёлын төв", price: 8000, seats: 250, taken: 90, desc: "Клубын гишүүдийн найруулсан шинэ жүжгийн нээлт." },
-];
-
-export const questions = [
-  "Таны овог нэр, оюутны код?",
-  "Аль сургууль, хэддүгээр курс вэ?",
-  "Холбоо барих утасны дугаар?",
-  "Клубт элсэх болсон шалтгаан юу вэ?",
-  "Өмнө нь ижил төстэй байгууллагад ажиллаж байсан уу?",
-  "Таны давуу тал, ур чадвар?",
-  "Клубын аль чиглэлээр хөгжихийг хүсэж байна вэ?",
-  "Өөрийн санал болгох санаа, төсөл байна уу?",
-  "Та клубын үйл ажиллагаанд долоо хоногт хэр их цаг зарцуулж чадах вэ?",
 ];
 
 export const getClub = (id: string) => clubs.find((c) => c.id === id);

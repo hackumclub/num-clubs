@@ -1,74 +1,107 @@
 "use client";
-import { useState } from "react";
-import DashShell, { Stat, Table } from "@/components/DashShell";
-import { events as seedEvents, joinRequests, presidentClubId, getClub } from "@/lib/data";
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import DashShell from "@/components/DashShell";
+import ClubLogo from "@/components/ClubLogo";
+import OverviewTab from "@/components/club-admin/OverviewTab";
+import ProfileTab from "@/components/club-admin/ProfileTab";
+import PostsTab from "@/components/club-admin/PostsTab";
+import EventsTab from "@/components/club-admin/EventsTab";
+import FormBuilderTab from "@/components/club-admin/FormBuilderTab";
+import ApplicationsTab from "@/components/club-admin/ApplicationsTab";
+import MembersTab from "@/components/club-admin/MembersTab";
+import AttendanceTab from "@/components/club-admin/AttendanceTab";
+import { useClubState, useClubView, useHydrated, useManagedClub } from "@/hooks/use-club";
+import { SAVE_FAILED_EVENT } from "@/stores/club.store";
 
-const tabs = ["Тойм", "Элсэх хүсэлт", "Арга хэмжээ", "Гишүүд"];
-const members = [["Гантулга Энхжин", "ИТС", "Ахлагч"], ["Саруул О.", "ИТС", "Нярав"], ["Бат-Эрдэнэ Л.", "МТЭС", "Гишүүн"], ["Anujin G.", "ХЗС", "Гишүүн"], ["Хулан Т.", "ИТС", "Гишүүн"]];
+const tabs = [
+  { id: "overview", label: "Тойм" },
+  { id: "page", label: "Клубын хуудас" },
+  { id: "posts", label: "Мэдээ, мэдэгдэл" },
+  { id: "events", label: "Арга хэмжээ" },
+  { id: "form", label: "Элсэлтийн анкет" },
+  { id: "requests", label: "Элсэх хүсэлт" },
+  { id: "members", label: "Гишүүд" },
+  { id: "attendance", label: "Ирц" },
+] as const;
+type TabId = (typeof tabs)[number]["id"];
 
+// The open tab lives in the URL hash (#members), so links and the back button work.
+const subscribe = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+const readHash = () => window.location.hash.slice(1);
+
+// The club comes from the user's Supabase membership. DashShell shows the sign-in prompt if needed.
 export default function ClubAdminPage() {
-  const [tab, setTab] = useState(tabs[0]);
-  const [reqs, setReqs] = useState(joinRequests);
-  const [evs, setEvs] = useState(seedEvents.filter((e) => e.clubId === presidentClubId));
-  const [form, setForm] = useState({ title: "", date: "", place: "", price: "0" });
-  const decide = (id: number, state: "ok" | "no") => setReqs(reqs.map((r) => (r.id === id ? { ...r, state } : r)));
-  const pending = reqs.filter((r) => r.state === "pending").length;
+  const managed = useManagedClub();
+  if (managed) return <ClubAdmin clubId={managed.demoId} />;
+  return (
+    <DashShell role="club-admin" title="Клубын ерөнхийлөгч" tabs={[]} tab="" setTab={() => {}}>
+      <p className="text-mute">Таны удирдах клуб олдсонгүй. Админтай холбогдоно уу.</p>
+    </DashShell>
+  );
+}
+
+function ClubAdmin({ clubId }: { clubId: string }) {
+  const hash = useSyncExternalStore(subscribe, readHash, () => "");
+  const tab = tabs.find((t) => t.id === hash) ?? tabs[0];
+  const go = (id: string) => {
+    window.location.hash = id;
+    window.scrollTo({ top: 0 });
+  };
+
+  const hydrated = useHydrated();
+  const state = useClubState(clubId);
+  const club = useClubView(clubId);
+  const pending = state.applications.filter((a) => a.state === "pending").length;
+
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    const onFail = () => setSaveFailed(true);
+    window.addEventListener(SAVE_FAILED_EVENT, onFail);
+    return () => window.removeEventListener(SAVE_FAILED_EVENT, onFail);
+  }, []);
+
+  const views: Record<TabId, React.ReactNode> = {
+    overview: <OverviewTab clubId={clubId} go={go} />,
+    page: <ProfileTab clubId={clubId} />,
+    posts: <PostsTab clubId={clubId} />,
+    events: <EventsTab clubId={clubId} />,
+    form: <FormBuilderTab clubId={clubId} />,
+    requests: <ApplicationsTab clubId={clubId} go={go} />,
+    members: <MembersTab clubId={clubId} />,
+    attendance: <AttendanceTab clubId={clubId} />,
+  };
 
   return (
-    <DashShell role="club-admin" title="Клубын ерөнхийлөгч" tabs={tabs} tab={tab} setTab={setTab}>
-      {tab === "Тойм" && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Гишүүд" value={214 + reqs.filter((r) => r.state === "ok").length} note={getClub(presidentClubId)?.name} />
-          <Stat label="Шинэ хүсэлт" value={pending} />
-          <Stat label="Арга хэмжээ" value={evs.length} />
-          <Stat label="Бүртгэл" value={evs.reduce((s, e) => s + e.taken, 0)} note="Нийт бүртгүүлсэн" />
+    <DashShell
+      role="club-admin"
+      title="Клубын ерөнхийлөгч"
+      tabs={tabs.map((t) => t.label)}
+      tab={tab.label}
+      setTab={(label) => go(tabs.find((t) => t.label === label)?.id ?? "overview")}
+      badges={{ "Элсэх хүсэлт": pending }}
+      sidebarNote={
+        <div className="mt-4 flex items-center gap-2 rounded-xl bg-wash p-2">
+          <ClubLogo club={club} size={32} />
+          <p className="min-w-0 truncate text-sm font-semibold">{club.name}</p>
+        </div>
+      }
+      headerActions={
+        <Link href={`/clubs/${clubId}`} target="_blank" className="btn-ghost !py-2 !text-sm">
+          Нийтийн хуудас харах ↗
+        </Link>
+      }
+    >
+      {saveFailed && (
+        <div role="alert" className="notice-error mb-6 flex items-center justify-between gap-3 rounded-2xl p-4 text-sm">
+          <p>Сүүлийн өөрчлөлтийг хадгалж чадсангүй — хөтчийн санах ой дүүрсэн байж магадгүй. Том зургуудаас хасаад дахин оролдоно уу.</p>
+          <button type="button" onClick={() => setSaveFailed(false)} aria-label="Хаах">✕</button>
         </div>
       )}
-      {tab === "Элсэх хүсэлт" && (
-        <div className="space-y-4">
-          {reqs.map((r) => (
-            <div key={r.id} className="flex flex-col gap-4 rounded-lg border border-line bg-white p-5 md:flex-row md:items-center">
-              <div className="flex-1">
-                <p className="font-semibold">{r.name} <span className="ml-2 text-xs font-normal text-mute">{r.school}</span></p>
-                <p className="mt-1 text-sm text-mute">{r.why}</p>
-              </div>
-              {r.state === "pending" ? (
-                <div className="flex gap-2">
-                  <button onClick={() => decide(r.id, "ok")} className="btn !py-2">Зөвшөөрөх</button>
-                  <button onClick={() => decide(r.id, "no")} className="btn-ghost !py-2">Татгалзах</button>
-                </div>
-              ) : (
-                <span className="chip">{r.state === "ok" ? "Зөвшөөрсөн" : "Татгалзсан"}</span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {tab === "Арга хэмжээ" && (
-        <div className="space-y-8">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setEvs([{ id: `new-${evs.length}`, title: form.title, clubId: presidentClubId, date: form.date.replace("T", " ").replaceAll("-", "."), place: form.place, price: Number(form.price), seats: 100, taken: 0, desc: "" }, ...evs]);
-              setForm({ title: "", date: "", place: "", price: "0" });
-            }}
-            className="grid gap-3 rounded-lg border border-line bg-white p-5 md:grid-cols-5"
-          >
-            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Нэр" aria-label="Нэр" className="input md:col-span-2" />
-            <input required type="datetime-local" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-label="Огноо" className="input" />
-            <input required value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} placeholder="Байршил" aria-label="Байршил" className="input" />
-            <button className="btn">Нэмэх</button>
-          </form>
-          <Table
-            head={["Нэр", "Огноо", "Байршил", "Бүртгэл", ""]}
-            rows={evs.map((e) => [
-              <span key="t" className="font-semibold">{e.title}</span>, e.date, e.place, `${e.taken}/${e.seats}`,
-              <button key="d" onClick={() => setEvs(evs.filter((x) => x.id !== e.id))} className="text-mute hover:text-ink">Устгах</button>,
-            ])}
-          />
-        </div>
-      )}
-      {tab === "Гишүүд" && <Table head={["Нэр", "Сургууль", "Үүрэг"]} rows={members} />}
+      {hydrated ? views[tab.id] : <p className="text-mute">Ачаалж байна…</p>}
     </DashShell>
   );
 }

@@ -1,12 +1,17 @@
 "use client";
 import { useState } from "react";
 import EventCard from "@/components/EventCard";
-import { clubs, events } from "@/lib/data";
+import { useAllEvents, useClubViews } from "@/hooks/use-club";
+import { parseLocal } from "@/lib/club-ops";
 
 export default function EventsPage() {
+  const events = useAllEvents();
+  const clubs = useClubViews();
   const [q, setQ] = useState("");
   const [club, setClub] = useState("all");
-  const list = events.filter((e) => (club === "all" || e.clubId === club) && e.title.toLowerCase().includes(q.toLowerCase()));
+  const list = events
+    .filter((e) => (club === "all" || e.clubId === club) && e.title.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => parseLocal(a.date).getTime() - parseLocal(b.date).getTime());
   return (
     <>
       <section className="bg-wash">
