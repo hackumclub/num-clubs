@@ -1,21 +1,29 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { useClubState } from "@/hooks/use-club";
-import { schools } from "@/lib/data";
-import { terms, yearOptions } from "@/lib/club-seed";
-import { downloadCsv, memberAttendance, statusColor, statusMeta, statusOrder, today, uid } from "@/lib/club-ops";
-import { useClubStore } from "@/stores/club.store";
-import type { ClubState, Member, MemberStatus } from "@/types/club";
-import { ConfirmButton, Empty, Field, Panel } from "./ui";
+import {
+  addMemberAction,
+  removeMembersAction,
+  removeRoleAction,
+  renameRoleAction,
+  saveMemberAction,
+  saveSettingsAction,
+  updateMembersAction,
+} from "@/lib/actions/club-admin";
+import { yearOptions } from "@/lib/club-defaults";
+import { downloadCsv, memberAttendance, newId, statusColor, statusMeta, statusOrder } from "@/lib/club-ops";
+import { todayLocal } from "@/lib/dates";
+import type { ClubSettings, ClubState, Member, MemberStatus } from "@/types/club";
+import { useClub } from "./store";
+import { ConfirmButton, Empty, Field, LinesEditor, NoAccess, Panel } from "./ui";
 
 type Filter = MemberStatus | "current" | "attention";
 type Sort = "default" | "name" | "attendance" | "joined";
 const PAGE = 60;
 
-export default function MembersTab({ clubId }: { clubId: string }) {
-  const s = useClubState(clubId);
-  const update = useClubStore((st) => st.update);
+export default function MembersTab() {
+  const { s, clubId, slug, lookups, can, mutate, autosave } = useClub();
+  const { roles, terms } = s.settings;
   const [filter, setFilter] = useState<Filter>("current");
   const [role, setRole] = useState("all");
   const [q, setQ] = useState("");
@@ -45,25 +53,39 @@ export default function MembersTab({ clubId }: { clubId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.members, filter, role, q, sort, stats]);
 
-  const edit = (fn: (st: ClubState) => ClubState) => update(clubId, fn);
-  const setMembers = (ids: Set<string> | string[], patch: Partial<Member>) => {
-    const set = new Set(ids);
-    edit((st) => ({
-      ...st,
-      members: st.members.map((m) => {
-        if (!set.has(m.id)) return m;
-        const next = { ...m, ...patch };
-        if (patch.status === "leave" && !next.leaveTerm) next.leaveTerm = terms[0];
-        if (patch.status && patch.status !== "leave") next.leaveTerm = "";
-        return next;
-      }),
-    }));
+  const applyPatch = (m: Member, patch: Partial<Member>): Member => {
+    const next = { ...m, ...patch };
+    if (patch.status === "leave" && !next.leaveTerm) next.leaveTerm = terms[0] ?? "";
+    if (patch.status && patch.status !== "leave") next.leaveTerm = "";
+    return next;
   };
+  /** Status / role change for one or many members, saved at once. */
+  const setMembers = (ids: Set<string> | string[], patch: Pick<Partial<Member>, "status" | "role" | "leaveTerm">) => {
+    const set = new Set(ids);
+    const sent = { ...patch, ...(patch.status === "leave" ? { leaveTerm: patch.leaveTerm ?? terms[0] ?? "" } : {}) };
+    void mutate(
+      (st) => ({ ...st, members: st.members.map((m) => (set.has(m.id) ? applyPatch(m, patch) : m)) }),
+      () => updateMembersAction(clubId, [...set], sent),
+    );
+  };
+  /** Free-text edits of one member (name, phone, note…), saved after a pause in typing. */
+  const editMember = (id: string, patch: Partial<Member>) =>
+    autosave(
+      `member:${id}`,
+      (st) => ({ ...st, members: st.members.map((m) => (m.id === id ? applyPatch(m, patch) : m)) }),
+      (st) => {
+        const m = st.members.find((x) => x.id === id);
+        return m ? saveMemberAction(clubId, m) : Promise.resolve({ ok: true });
+      },
+    );
   const removeMembers = (ids: string[]) => {
     const set = new Set(ids);
-    edit((st) => ({ ...st, members: st.members.filter((m) => !set.has(m.id)) }));
+    void mutate((st) => ({ ...st, members: st.members.filter((m) => !set.has(m.id)) }), () => removeMembersAction(clubId, ids));
     setSelected(new Set());
   };
+  const addMember = (m: Member) => void mutate((st) => ({ ...st, members: [m, ...st.members] }), () => addMemberAction(clubId, m));
+
+  if (!can("members.manage")) return <NoAccess what="Гишүүдийн жагсаалт" />;
 
   const allShownSelected = list.length > 0 && list.slice(0, limit).every((m) => selected.has(m.id));
   const toggle = (id: string) => setSelected((cur) => {
@@ -74,7 +96,7 @@ export default function MembersTab({ clubId }: { clubId: string }) {
   });
 
   function exportCsv() {
-    downloadCsv(`gishuud-${clubId}.csv`, [
+    downloadCsv(`gishuud-${slug}.csv`, [
       ["Нэр", "Оюутны код", "Сургууль", "Курс", "Үүрэг", "Төлөв", "Чөлөөний хугацаа", "Ирц %", "Утас", "Имэйл", "Элссэн", "Тэмдэглэл"],
       ...list.map((m) => [m.name, m.studentId, m.school, m.year, m.role, statusMeta[m.status].label, m.leaveTerm, stats.get(m.id)?.rate ?? "", m.phone, m.email, m.joinedAt, m.note]),
     ]);
@@ -119,7 +141,7 @@ export default function MembersTab({ clubId }: { clubId: string }) {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, код, утсаар хайх…" aria-label="Хайх" className="input input-sm !w-64" />
         <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Үүрэг" className="input input-sm !w-auto">
           <option value="all">Бүх үүрэг</option>
-          {s.roles.map((r) => <option key={r}>{r}</option>)}
+          {roles.map((r) => <option key={r}>{r}</option>)}
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Эрэмбэлэх" className="input input-sm !w-auto">
           <option value="default">Үндсэн дараалал</option>
@@ -128,14 +150,14 @@ export default function MembersTab({ clubId }: { clubId: string }) {
           <option value="joined">Шинээр элссэнээс</option>
         </select>
         <div className="ml-auto flex flex-wrap gap-2">
-          <button type="button" onClick={() => setPanel(panel === "roles" ? null : "roles")} className="btn-ghost !py-2 !text-sm">Үүргүүд</button>
+          <button type="button" onClick={() => setPanel(panel === "roles" ? null : "roles")} className="btn-ghost !py-2 !text-sm">Үүрэг, чөлөө</button>
           <button type="button" onClick={exportCsv} className="btn-ghost !py-2 !text-sm">⤓ CSV</button>
           <button type="button" onClick={() => setPanel(panel === "add" ? null : "add")} className="btn !py-2 !text-sm">＋ Гишүүн нэмэх</button>
         </div>
       </div>
 
-      {panel === "add" && <AddMember roles={s.roles} onClose={() => setPanel(null)} onAdd={(m) => edit((st) => ({ ...st, members: [m, ...st.members] }))} />}
-      {panel === "roles" && <RolesEditor state={s} edit={edit} onClose={() => setPanel(null)} />}
+      {panel === "add" && <AddMember roles={roles} terms={terms} schools={lookups.schools} onClose={() => setPanel(null)} onAdd={addMember} />}
+      {panel === "roles" && <RolesEditor state={s} clubId={clubId} onClose={() => setPanel(null)} />}
 
       {selected.size > 0 && (
         <div className="sticky top-2 z-20 flex flex-wrap items-center gap-3 rounded-2xl bg-[#1f2533] p-3 pl-5 text-sm text-white shadow-lg">
@@ -146,7 +168,7 @@ export default function MembersTab({ clubId }: { clubId: string }) {
           </select>
           <select value="" onChange={(e) => e.target.value && setMembers(selected, { role: e.target.value })} aria-label="Үүрэг өөрчлөх" className="rounded-lg bg-white/15 px-2 py-1.5">
             <option value="" className="text-ink">Үүрэг өгөх…</option>
-            {s.roles.map((r) => <option key={r} className="text-ink">{r}</option>)}
+            {roles.map((r) => <option key={r} className="text-ink">{r}</option>)}
           </select>
           <ConfirmButton onConfirm={() => removeMembers([...selected])} className="text-white/80 hover:text-white">Жагсаалтаас хасах</ConfirmButton>
           <button type="button" onClick={() => setSelected(new Set())} className="ml-auto text-white/80 hover:text-white">Цуцлах ✕</button>
@@ -194,8 +216,8 @@ export default function MembersTab({ clubId }: { clubId: string }) {
                       <td className="px-3 py-2.5 text-mute">{m.school} · {m.year}</td>
                       <td className="px-3 py-2.5">
                         <select value={m.role} onChange={(e) => setMembers([m.id], { role: e.target.value })} aria-label={`${m.name}-ийн үүрэг`} className="input input-sm !w-auto !py-1.5">
-                          {!s.roles.includes(m.role) && <option>{m.role}</option>}
-                          {s.roles.map((r) => <option key={r}>{r}</option>)}
+                          {!roles.includes(m.role) && <option>{m.role}</option>}
+                          {roles.map((r) => <option key={r}>{r}</option>)}
                         </select>
                       </td>
                       <td className="px-3 py-2.5">
@@ -242,7 +264,7 @@ export default function MembersTab({ clubId }: { clubId: string }) {
                     {isOpen && (
                       <tr className="border-b border-line bg-wash/50">
                         <td colSpan={8} className="px-4 py-4">
-                          <MemberDetails m={m} onChange={(patch) => setMembers([m.id], patch)} onRemove={() => removeMembers([m.id])} />
+                          <MemberDetails m={m} terms={terms} schools={lookups.schools} onChange={(patch) => editMember(m.id, patch)} onRemove={() => removeMembers([m.id])} />
                         </td>
                       </tr>
                     )}
@@ -264,16 +286,18 @@ export default function MembersTab({ clubId }: { clubId: string }) {
   );
 }
 
-function MemberDetails({ m, onChange, onRemove }: { m: Member; onChange: (p: Partial<Member>) => void; onRemove: () => void }) {
+function MemberDetails({ m, terms, schools, onChange, onRemove }: {
+  m: Member; terms: string[]; schools: string[]; onChange: (p: Partial<Member>) => void; onRemove: () => void;
+}) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Field label="Нэр"><input value={m.name} onChange={(e) => onChange({ name: e.target.value })} className="input input-sm" /></Field>
-      <Field label="Оюутны код"><input value={m.studentId} onChange={(e) => onChange({ studentId: e.target.value })} className="input input-sm" /></Field>
-      <Field label="Утас"><input value={m.phone} onChange={(e) => onChange({ phone: e.target.value })} inputMode="tel" className="input input-sm" /></Field>
-      <Field label="Имэйл"><input value={m.email} onChange={(e) => onChange({ email: e.target.value })} type="email" className="input input-sm" /></Field>
+      <Field label="Нэр"><input value={m.name} maxLength={120} onChange={(e) => onChange({ name: e.target.value })} className="input input-sm" /></Field>
+      <Field label="Оюутны код"><input value={m.studentId} maxLength={40} onChange={(e) => onChange({ studentId: e.target.value })} className="input input-sm" /></Field>
+      <Field label="Утас"><input value={m.phone} maxLength={30} onChange={(e) => onChange({ phone: e.target.value })} inputMode="tel" className="input input-sm" /></Field>
+      <Field label="Имэйл"><input value={m.email} maxLength={200} onChange={(e) => onChange({ email: e.target.value })} type="email" className="input input-sm" /></Field>
       <Field label="Сургууль">
         <select value={m.school} onChange={(e) => onChange({ school: e.target.value })} className="input input-sm">
-          {!(schools as readonly string[]).includes(m.school) && <option>{m.school}</option>}
+          {!schools.includes(m.school) && <option>{m.school}</option>}
           {schools.map((x) => <option key={x}>{x}</option>)}
         </select>
       </Field>
@@ -286,12 +310,12 @@ function MemberDetails({ m, onChange, onRemove }: { m: Member; onChange: (p: Par
       <Field label="Элссэн огноо"><input type="date" value={m.joinedAt} onChange={(e) => onChange({ joinedAt: e.target.value })} className="input input-sm" /></Field>
       {m.status === "leave" ? (
         <Field label="Чөлөөний хугацаа" hint="Жишээ: 2026 намар">
-          <input value={m.leaveTerm} onChange={(e) => onChange({ leaveTerm: e.target.value })} list="leave-terms" className="input input-sm" />
+          <input value={m.leaveTerm} maxLength={60} onChange={(e) => onChange({ leaveTerm: e.target.value })} list="leave-terms" className="input input-sm" />
           <datalist id="leave-terms">{terms.map((t) => <option key={t} value={t} />)}</datalist>
         </Field>
       ) : <div />}
       <Field label="Тэмдэглэл" className="sm:col-span-2 lg:col-span-3">
-        <input value={m.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Жишээ: Гадаадад солилцоогоор явсан" className="input input-sm" />
+        <input value={m.note} maxLength={1000} onChange={(e) => onChange({ note: e.target.value })} placeholder="Жишээ: Гадаадад солилцоогоор явсан" className="input input-sm" />
       </Field>
       <div className="flex items-end justify-end pb-2">
         <ConfirmButton onConfirm={onRemove}>Жагсаалтаас хасах</ConfirmButton>
@@ -300,20 +324,22 @@ function MemberDetails({ m, onChange, onRemove }: { m: Member; onChange: (p: Par
   );
 }
 
-function AddMember({ roles, onAdd, onClose }: { roles: string[]; onAdd: (m: Member) => void; onClose: () => void }) {
-  const blank = { name: "", studentId: "", school: schools[0] as string, year: yearOptions[0], role: "Гишүүн", status: "active" as MemberStatus, phone: "" };
+function AddMember({ roles, terms, schools, onAdd, onClose }: {
+  roles: string[]; terms: string[]; schools: string[]; onAdd: (m: Member) => void; onClose: () => void;
+}) {
+  const blank = { name: "", studentId: "", school: schools[0] ?? "", year: yearOptions[0], role: roles.includes("Гишүүн") ? "Гишүүн" : roles[roles.length - 1], status: "active" as MemberStatus, phone: "" };
   const [f, setF] = useState(blank);
   return (
     <Panel title="Шинэ гишүүн" actions={<button type="button" onClick={onClose} className="link-btn">Хаах ✕</button>}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onAdd({ ...f, id: uid("m"), leaveTerm: f.status === "leave" ? terms[0] : "", note: "", email: "", joinedAt: today() });
+          onAdd({ ...f, name: f.name.trim(), id: newId(), leaveTerm: f.status === "leave" ? (terms[0] ?? "") : "", note: "", email: "", joinedAt: todayLocal() });
           setF(blank);
         }}
         className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <Field label="Нэр"><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="input input-sm" placeholder="Нэр О." /></Field>
+        <Field label="Нэр"><input required maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="input input-sm" placeholder="Нэр О." /></Field>
         <Field label="Оюутны код"><input value={f.studentId} onChange={(e) => setF({ ...f, studentId: e.target.value })} className="input input-sm" /></Field>
         <Field label="Сургууль">
           <select value={f.school} onChange={(e) => setF({ ...f, school: e.target.value })} className="input input-sm">{schools.map((x) => <option key={x}>{x}</option>)}</select>
@@ -336,30 +362,50 @@ function AddMember({ roles, onAdd, onClose }: { roles: string[]; onAdd: (m: Memb
   );
 }
 
-function RolesEditor({ state, edit, onClose }: { state: ClubState; edit: (fn: (s: ClubState) => ClubState) => void; onClose: () => void }) {
+function RolesEditor({ state, clubId, onClose }: { state: ClubState; clubId: string; onClose: () => void }) {
+  const { mutate, autosave } = useClub();
   const [draft, setDraft] = useState("");
+  const { roles } = state.settings;
   const usage = (r: string) => state.members.filter((m) => m.role === r).length;
-  const rename = (from: string, to: string) =>
-    edit((s) => ({
-      ...s,
-      roles: s.roles.map((r) => (r === from ? to : r)),
-      members: s.members.map((m) => (m.role === from ? { ...m, role: to } : m)),
-    }));
-  const remove = (r: string) =>
-    edit((s) => {
-      const roles = s.roles.filter((x) => x !== r);
-      const fallback = roles.includes("Гишүүн") ? "Гишүүн" : (roles[0] ?? "Гишүүн");
-      return { ...s, roles: roles.length ? roles : ["Гишүүн"], members: s.members.map((m) => (m.role === r ? { ...m, role: fallback } : m)) };
-    });
+  const withSettings = (st: ClubState, patch: Partial<ClubSettings>): ClubState => ({ ...st, settings: { ...st.settings, ...patch } });
+
+  const rename = (from: string, to: string) => {
+    const settings = { ...state.settings, roles: roles.map((r) => (r === from ? to : r)) };
+    void mutate(
+      (st) => ({ ...withSettings(st, settings), members: st.members.map((m) => (m.role === from ? { ...m, role: to } : m)) }),
+      () => renameRoleAction(clubId, from, to, settings),
+    );
+  };
+  const remove = (r: string) => {
+    const left = roles.filter((x) => x !== r);
+    const next = left.length ? left : ["Гишүүн"];
+    const fallback = next.includes("Гишүүн") ? "Гишүүн" : next[next.length - 1];
+    const settings = { ...state.settings, roles: next };
+    void mutate(
+      (st) => ({ ...withSettings(st, settings), members: st.members.map((m) => (m.role === r ? { ...m, role: fallback } : m)) }),
+      () => removeRoleAction(clubId, r, fallback, settings),
+    );
+  };
+  const add = (v: string) => {
+    const settings = { ...state.settings, roles: [...roles, v] };
+    void mutate((st) => withSettings(st, settings), () => saveSettingsAction(clubId, settings));
+  };
+  // Leave terms are a plain list; save after a pause, skipping blank lines.
+  const tidy = (l: string[]) => l.map((t) => t.trim()).filter(Boolean);
+  const saveLists = (st: ClubState) =>
+    saveSettingsAction(clubId, { ...st.settings, terms: tidy(st.settings.terms), meetingKinds: tidy(st.settings.meetingKinds) });
+  const setTerms = (terms: string[]) => autosave("settings:lists", (st) => withSettings(st, { terms }), saveLists);
+  const setKinds = (meetingKinds: string[]) => autosave("settings:lists", (st) => withSettings(st, { meetingKinds }), saveLists);
 
   return (
-    <Panel title="Клубын үүргүүд" desc="Нэрийг өөрчлөхөд тухайн үүрэгтэй бүх гишүүнд шинэчлэгдэнэ. Устгавал «Гишүүн» болно." actions={<button type="button" onClick={onClose} className="link-btn">Хаах ✕</button>}>
+    <Panel title="Үүрэг, чөлөө, хурлын төрөл" desc="Нэрийг өөрчлөхөд тухайн үүрэгтэй бүх гишүүнд шинэчлэгдэнэ. Устгавал «Гишүүн» болно." actions={<button type="button" onClick={onClose} className="link-btn">Хаах ✕</button>}>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {state.roles.map((r) => (
+        {roles.map((r) => (
           <li key={r} className="flex items-center gap-2">
             <input
               defaultValue={r}
-              onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== r && !state.roles.includes(v)) rename(r, v); else e.target.value = r; }}
+              maxLength={60}
+              onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== r && !roles.includes(v)) rename(r, v); else e.target.value = r; }}
               aria-label="Үүргийн нэр"
               className="input input-sm"
             />
@@ -372,14 +418,27 @@ function RolesEditor({ state, edit, onClose }: { state: ClubState; edit: (fn: (s
         onSubmit={(e) => {
           e.preventDefault();
           const v = draft.trim();
-          if (v && !state.roles.includes(v)) edit((s) => ({ ...s, roles: [...s.roles, v] }));
+          if (v && !roles.includes(v)) add(v);
           setDraft("");
         }}
         className="mt-4 flex gap-2"
       >
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Шинэ үүрэг, ж: Маркетингийн ахлагч" aria-label="Шинэ үүрэг" className="input input-sm max-w-sm" />
+        <input value={draft} maxLength={60} onChange={(e) => setDraft(e.target.value)} placeholder="Шинэ үүрэг, ж: Маркетингийн ахлагч" aria-label="Шинэ үүрэг" className="input input-sm max-w-sm" />
         <button className="btn-ghost !py-2 !text-sm">Нэмэх</button>
       </form>
+
+      <div className="mt-8 grid gap-8 border-t border-line pt-5 md:grid-cols-2">
+        <div>
+          <p className="font-semibold">Чөлөөний хугацаанууд</p>
+          <p className="mb-3 text-sm text-mute">«Чөлөөтэй» төлөвтэй гишүүнд сонгох улирлууд.</p>
+          <LinesEditor value={state.settings.terms} onChange={setTerms} placeholder="Жишээ: 2027 хавар" addLabel="＋ Улирал нэмэх" />
+        </div>
+        <div>
+          <p className="font-semibold">Хурлын төрлүүд</p>
+          <p className="mb-3 text-sm text-mute">«Ирц» хэсэгт хурал үүсгэхэд сонгоно.</p>
+          <LinesEditor value={state.settings.meetingKinds} onChange={setKinds} placeholder="Жишээ: Бэлтгэл" addLabel="＋ Төрөл нэмэх" min={1} />
+        </div>
+      </div>
     </Panel>
   );
 }

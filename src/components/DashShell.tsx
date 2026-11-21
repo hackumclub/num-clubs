@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Logo } from "./Header";
+import ThemeToggle from "./ThemeToggle";
 import { Role, useAuth } from "@/lib/auth";
 
 export function Stat({ label, value, note }: { label: string; value: string | number; note?: string }) {
@@ -16,7 +17,8 @@ export function Stat({ label, value, note }: { label: string; value: string | nu
 }
 
 export default function DashShell({ role, title, tabs, tab, setTab, children, badges, sidebarNote, headerActions }: {
-  role: Role; title: string; tabs: string[]; tab: string; setTab: (t: string) => void; children: React.ReactNode;
+  /** Who may see this dashboard (UX only: the server checks permissions on every read and write). */
+  role: Role | Role[]; title: string; tabs: string[]; tab: string; setTab: (t: string) => void; children: React.ReactNode;
   /** Small count shown next to a tab, e.g. pending requests. */
   badges?: Partial<Record<string, number>>;
   /** Shown under the title in the sidebar, e.g. the club name. */
@@ -32,7 +34,8 @@ export default function DashShell({ role, title, tabs, tab, setTab, children, ba
     activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
   if (!ready) return null;
-  if (!user || user.role !== role)
+  const allowed = Array.isArray(role) ? role : [role];
+  if (!user || !allowed.includes(user.role))
     return (
       <div className="grid min-h-screen place-items-center px-5 text-center">
         <div>
@@ -46,7 +49,10 @@ export default function DashShell({ role, title, tabs, tab, setTab, children, ba
     <div className="min-h-screen bg-wash lg:grid lg:grid-cols-[240px_1fr]">
       <aside className="flex flex-col gap-6 border-b border-line bg-white p-5 lg:min-h-screen lg:border-b-0 lg:border-r">
         <div>
-          <Logo />
+          <div className="flex items-center justify-between gap-2">
+            <Logo />
+            <ThemeToggle compact />
+          </div>
           <p className="mt-2 text-xs uppercase tracking-widest text-mute">{title}</p>
           {sidebarNote}
         </div>

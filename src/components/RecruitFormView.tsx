@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { visibleQuestions } from "@/lib/club-ops";
 import type { Answer, FormQuestion, QuestionType, RecruitForm } from "@/types/club";
 
 const inputType: Partial<Record<QuestionType, string>> = { email: "email", phone: "tel", number: "number", date: "date", url: "url" };
@@ -10,13 +11,17 @@ type Props = {
   onSubmit?: (answers: Record<string, Answer>) => void;
   /** Builder preview: inputs work, but nothing is sent. */
   preview?: boolean;
+  /** Answers filled in from the applicant's account (name, student code). */
+  initial?: Record<string, Answer>;
+  submitting?: boolean;
+  error?: string | null;
 };
 
-export const visibleQuestions = (form: RecruitForm) => form.questions.filter((q) => !q.hidden);
+export { visibleQuestions };
 
 /** Renders a club's recruitment form exactly as the president built it. */
-export default function RecruitFormView({ form, onSubmit, preview }: Props) {
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+export default function RecruitFormView({ form, onSubmit, preview, initial, submitting, error }: Props) {
+  const [answers, setAnswers] = useState<Record<string, Answer>>(initial ?? {});
   const [missing, setMissing] = useState<string | null>(null);
   const questions = visibleQuestions(form);
   const set = (id: string, v: Answer) => setAnswers((a) => ({ ...a, [id]: v }));
@@ -47,8 +52,9 @@ export default function RecruitFormView({ form, onSubmit, preview }: Props) {
         <QuestionInput key={q.id} q={q} n={i + 1} value={answers[q.id]} onChange={(v) => set(q.id, v)} invalid={missing === q.id} />
       ))}
       {!questions.length && <p className="text-center text-sm text-mute">Анкетад асуулт алга.</p>}
-      <button className="btn w-full" disabled={preview && !questions.length}>
-        {preview ? "Хүсэлт илгээх (урьдчилан харах)" : "Хүсэлт илгээх"}
+      {error && <p role="alert" className="notice-error rounded-xl p-3 text-sm">{error}</p>}
+      <button className="btn w-full" disabled={(preview && !questions.length) || submitting}>
+        {preview ? "Хүсэлт илгээх (урьдчилан харах)" : submitting ? "Илгээж байна…" : "Хүсэлт илгээх"}
       </button>
     </form>
   );
@@ -96,7 +102,7 @@ function QuestionInput({ q, n, value, onChange, invalid }: {
       <label htmlFor={q.id}>{label}</label>
       {help}
       {q.type === "long" ? (
-        <textarea {...common} rows={3} className="input resize-y" />
+        <textarea {...common} maxLength={5000} rows={3} className="input resize-y" />
       ) : q.type === "select" ? (
         <select {...common} className="input">
           <option value="" disabled>Сонгох</option>
@@ -105,6 +111,7 @@ function QuestionInput({ q, n, value, onChange, invalid }: {
       ) : (
         <input
           {...common}
+          maxLength={q.type === "number" || q.type === "date" ? undefined : 5000}
           type={inputType[q.type] ?? "text"}
           inputMode={q.type === "phone" ? "tel" : undefined}
           pattern={q.type === "phone" ? "[0-9]{8}" : undefined}

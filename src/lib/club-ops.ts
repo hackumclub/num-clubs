@@ -1,22 +1,20 @@
-import type { Club } from "@/lib/data";
-import type {
-  Answer,
-  ClubEvent,
-  ClubState,
-  CoverTheme,
-  Mark,
-  Meeting,
-  Member,
-  MemberStatus,
-  PostKind,
-  Registrant,
-} from "@/types/club";
+import { todayLocal } from "@/lib/dates";
+import type { Answer, ApplicationState, ClubState, CoverTheme, Mark, Meeting, Member, MemberStatus, PostKind, RecruitForm } from "@/types/club";
 
 /* ---------- Ids ---------- */
 
-// crypto.randomUUID only exists on https/localhost; the dev server is also opened over a LAN IP.
-export const uid = (prefix: string) =>
-  `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+/**
+ * Random v4 UUID made in the browser, so an optimistic row and the database row share one id.
+ * crypto.randomUUID only exists on https/localhost (the dev server is also opened over a LAN IP);
+ * getRandomValues works everywhere.
+ */
+export function newId(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 /* ---------- Labels ---------- */
 
@@ -42,6 +40,13 @@ export const markMeta: Record<Mark, { label: string; short: string; cls: string 
   excused: { label: "Чөлөөтэй", short: "Ч", cls: "seg-info" },
   absent: { label: "Тасалсан", short: "Т", cls: "seg-no" },
 };
+export const applicationStateMeta: Record<ApplicationState, { label: string; pill: string }> = {
+  pending: { label: "Хүлээгдэж буй", pill: "pill-wait" },
+  ok: { label: "Зөвшөөрсөн", pill: "pill-ok" },
+  no: { label: "Татгалзсан", pill: "pill-no" },
+  withdrawn: { label: "Буцаасан", pill: "pill-off" },
+};
+
 export const postKindLabel: Record<PostKind, string> = { news: "Мэдээ", notice: "Мэдэгдэл" };
 
 export const markOrder: Mark[] = ["present", "late", "excused", "absent"];
@@ -66,61 +71,7 @@ export function heroBackground(cover: string | undefined, theme: CoverTheme) {
 
 /* ---------- Club views ---------- */
 
-export const memberCount = (s: ClubState) => s.members.filter((m) => m.status !== "left").length;
-
-/** The static club with the president's edits applied, for cards and lists. */
-export function mergeClub(club: Club, s: ClubState): Club {
-  const p = s.profile;
-  return {
-    ...club,
-    name: p.name,
-    category: p.category,
-    school: p.school,
-    founded: p.founded,
-    desc: p.desc,
-    tags: p.tags,
-    logo: p.logo,
-    members: memberCount(s),
-  };
-}
-
-export const takenSeats = (e: ClubEvent, regs: Registrant[] | undefined) => e.taken + (regs?.length ?? 0);
-
-/* ---------- Dates ---------- */
-
-const weekdays = ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"];
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** "2026.10.18 18:00" -> "2026-10-18T18:00" (for <input type="datetime-local">) */
-export const eventDateToInput = (d: string) => {
-  const [date, time = "00:00"] = d.split(" ");
-  return `${date.replaceAll(".", "-")}T${time}`;
-};
-/** "2026-10-18T18:00" -> "2026.10.18 18:00" */
-export const inputToEventDate = (d: string) => d.replace("T", " ").replaceAll("-", ".");
-
-/** Parses "2026-10-08T18:00" or "2026.10.08 18:00" as local time. */
-export function parseLocal(d: string) {
-  const [y, m, day, hh = 0, mm = 0] = d.split(/[-.T :]/).map(Number);
-  return new Date(y, m - 1, day, hh, mm);
-}
-
-export function fmtMeetingDate(d: string) {
-  const date = parseLocal(d);
-  return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} · ${weekdays[date.getDay()]} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-export function fmtDay(iso: string) {
-  const d = new Date(iso);
-  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
-}
-
-export function nowInput() {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-export const today = () => nowInput().slice(0, 10);
+export const memberCount = (s: Pick<ClubState, "members">) => s.members.filter((m) => m.status !== "left").length;
 
 /* ---------- Attendance ---------- */
 
@@ -167,15 +118,21 @@ export function memberAttendance(meetings: Meeting[], memberId: string) {
 
 /* ---------- Applications ---------- */
 
+const choiceTypes = new Set(["select", "radio", "checkbox"]);
+
+/** Questions applicants see: not hidden, with a label, and (for choices) with at least one option. */
+export const visibleQuestions = (form: RecruitForm) =>
+  form.questions.filter((q) => !q.hidden && q.label.trim() && (!choiceTypes.has(q.type) || q.options?.some((o) => o.trim())));
+
 const text = (v: Answer | undefined) => (Array.isArray(v) ? v.join(", ") : (v ?? ""));
 
 /** Approving an application turns the applicant into a member on probation. */
-export function approve(s: ClubState, appId: string): ClubState {
+export function approve(s: ClubState, appId: string, memberId: string): ClubState {
   const app = s.applications.find((a) => a.id === appId);
   if (!app || app.state === "ok") return s;
   const get = (core: string) => text(app.answers.find((a) => a.core === core)?.value);
   const member: Member = {
-    id: uid("m"),
+    id: memberId,
     name: app.name,
     studentId: get("studentId"),
     school: get("school") || app.school,
@@ -185,8 +142,8 @@ export function approve(s: ClubState, appId: string): ClubState {
     leaveTerm: "",
     note: "",
     phone: get("phone"),
-    email: get("email"),
-    joinedAt: today(),
+    email: get("email") || app.email,
+    joinedAt: todayLocal(),
   };
   return {
     ...s,
@@ -210,9 +167,16 @@ export const answerText = text;
 
 /* ---------- Export ---------- */
 
+// A cell starting with = + - @ (or tab/CR) runs as a formula in Excel. Answers come from applicants,
+// so neutralise those with a leading apostrophe.
+const safeCell = (c: string | number) => {
+  const v = String(c);
+  return typeof c === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+};
+
 export function downloadCsv(filename: string, rows: (string | number)[][]) {
   const csv = rows
-    .map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(","))
+    .map((r) => r.map((c) => `"${safeCell(c).replaceAll('"', '""')}"`).join(","))
     .join("\r\n");
   // The BOM makes Excel read Cyrillic correctly.
   const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });

@@ -10,7 +10,7 @@
 @theme {
   --color-ink: #1e1e1e;
   --color-ink-2: #2c2c2c;
-  --color-mute: #757575;
+  --color-mute: #6b6b6b;
   --color-line: #d9d9d9;
   --color-wash: #f5f5f5;
 }
@@ -45,6 +45,23 @@ html.dark .bg-white, html.dark .card, html.dark .input, html.dark select { backg
 html.dark .bg-wash { background-color: #20242e !important; }
 html.dark .bg-ink-2 { background-color: #eaf0ff !important; color: #121722 !important; }
 html.dark .text-white { color: #fff !important; }
+/* A light chip (bg-ink-2) keeps dark text even when the element also says text-white (selected toggles, active tabs). */
+html.dark .bg-ink-2.text-white, html.dark .dash-tab-active { color: #121722 !important; }
+/* Native checkboxes / radios with a dark accent would vanish on dark backgrounds. */
+html.dark input[type="checkbox"]:not(.appearance-none), html.dark input[type="radio"] { accent-color: #8fb0ff; }
+/* Custom checkboxes (appearance-none, bg-white): keep the edge visible and the checked state filled
+   (the .bg-white override above would otherwise hide it). */
+html.dark input.appearance-none { --tw-ring-color: #4a5366; }
+html.dark input.appearance-none:checked { background-color: #eaf0ff !important; --tw-ring-color: #eaf0ff; }
+/* Members bulk-action bar: a step lighter than the page so it stands out. */
+html.dark .bg-\[\#1f2533\] { background-color: #2b3345 !important; }
+/* Fixed reds used for errors and required marks: lighter on dark backgrounds. */
+html.dark .text-\[\#d64545\] { color: #ff8a8a !important; }
+html.dark .hover\:text-\[\#d64545\]:hover, html.dark .link-btn-danger:hover { color: #ff8a8a !important; }
+html.dark .text-\[\#17692a\] { color: #8ee6a3 !important; }
+html.dark .bg-\[\#e3f9e5\] { background-color: #173523 !important; }
+html.dark .text-\[\#c27c00\], html.dark .text-\[\#a86b00\] { color: #f5cf6b !important; }
+html.dark .text-\[\#b3b3b3\] { color: var(--color-mute) !important; }
 html.dark .site-header { background: rgb(23 27 36 / 0.84); border-color: rgb(255 255 255 / 0.1); }
 html.dark .btn { background: #eaf0ff; border-color: #eaf0ff; color: #121722; }
 html.dark .btn-ghost { background: #191d26; border-color: #3d4555; }
@@ -78,10 +95,10 @@ html.dark .pill-info { background: #1c2541; color: #a9bcff; }
 .seg > button { min-width: 2rem; border-radius: 8px; padding: 0.35rem 0.6rem; font-size: 0.8rem; font-weight: 600; color: var(--color-mute); transition: background-color 120ms ease, color 120ms ease; }
 .seg > button:hover { color: var(--color-ink); }
 .seg > button[aria-pressed="true"] { background: #fff; color: var(--color-ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
-.seg > button.seg-ok[aria-pressed="true"] { background: #22a03b; color: #fff; }
-.seg > button.seg-wait[aria-pressed="true"] { background: #e8a317; color: #fff; }
+.seg > button.seg-ok[aria-pressed="true"] { background: #17802e; color: #fff; }
+.seg > button.seg-wait[aria-pressed="true"] { background: #b26b00; color: #fff; }
 .seg > button.seg-info[aria-pressed="true"] { background: #2858d9; color: #fff; }
-.seg > button.seg-no[aria-pressed="true"] { background: #d64545; color: #fff; }
+.seg > button.seg-no[aria-pressed="true"] { background: #c53030; color: #fff; }
 html.dark .seg > button[aria-pressed="true"]:not([class*="seg-"]) { background: #2e3544; }
 html.dark .dash-tab-active { color: #121722 !important; }
 

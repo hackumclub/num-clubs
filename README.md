@@ -44,39 +44,45 @@ npm run build
 npm run start
 ```
 
+## Supabase
+
+Copy `.env.example` to `.env` (or `.env.local`) and fill in your project URL and publishable key.
+Before the first run, apply the database migration — see [`supabase/README.md`](supabase/README.md).
+
 ## Project structure
 
 ```
 src/
   app/
-    (site)/          Public pages: home, clubs, events, sign-in, sign-up, profile
-    admin/           Admin dashboard
-    club-admin/      Club admin dashboard
+    (site)/          Public pages: home, clubs, club page, анкет (apply), events, sign-in, sign-up, profile
+    admin/           Super admin: clubs, who runs them, category / school lists
+    club-admin/      Club dashboard (page editor, posts, events, form builder, requests, members, attendance)
     layout.tsx       Root layout (fonts, auth provider)
-    globals.css      Tailwind import, theme colors and global styles
-  components/        Shared UI (Header, Footer, ClubCard, EventCard, ...)
-    motion/          GSAP animation wrappers (HeroMotion)
-    club-admin/      Club president dashboard tabs (page editor, posts, events, form builder,
-                     requests, members, attendance)
-  motion/            GSAP setup (gsap.ts) and shared timings and easings (config.ts)
+  components/
+    club-admin/      Dashboard tabs; store.tsx keeps the open club and saves edits to Supabase
+    club/            Public club page and event page
   lib/
-    data.ts          Club and event data
-    auth.tsx         Demo sign-in, stored in the browser's localStorage
-    club-seed.ts     Starting data for each club (default form, members, meetings, posts)
-    club-ops.ts      Helpers for club data (labels, dates, attendance, approving requests, CSV)
-  stores/
-    club.store.ts    Everything a club president edits, saved in the browser's localStorage
+    clubs/queries.ts Server reads (run as the signed-in user, so RLS applies)
+    clubs/mappers.ts Database rows <-> UI types
+    actions/         Server actions: club-admin.ts (dashboard), club-public.ts (apply, register,
+                     review), site-admin.ts (super admin), club-logo.ts, auth.ts
+    validations/     zod schemas for every action
+    club-defaults.ts Starting form, roles and question bank for a new club
+    club-ops.ts      Labels, attendance maths, CSV export
+    dates.ts         Ulaanbaatar-time formatting
+  types/club.ts      Shapes the UI works with
+supabase/
+  migrations/        SQL to run in the Supabase SQL editor
+  tests/             SQL tests for the migration (local Postgres only)
+docs/                Sign-up setup, pre-launch checklist
 public/assets/       Images and icons
 ```
 
 ## Notes
 
 - **Animations** use GSAP. Import it from `@/motion/gsap`, not from `gsap` directly, so plugins are only registered once. Use the timings in `@/motion/config` to keep motion consistent.
-- **Sign-in is a demo.** There is no backend yet; the user is saved in `localStorage`.
-- **Club data is a demo store.** What a club president edits in `/club-admin` (cover photo, texts, posts and notices, events, the recruitment form, join requests, member statuses, attendance) is saved in the browser's `localStorage` through `src/stores/club.store.ts`, so it is not shared between devices yet. Every change goes through the store's `update` function, which is the one place to swap for Supabase server actions. The signed-in president manages the club in `presidentClubId` (`src/lib/data.ts`).
+- **All data is in Supabase.** Pages read it on the server as the visitor (Row Level Security decides what they see). Dashboard edits are optimistic: they show at once and are saved through server actions, which re-check permissions; typing is saved after a short pause.
+- **Applying to a club needs an account.** The анкет is checked again in the database (`submit_club_application`): form open, deadline, required answers, real options, one open application per person.
+- **Images** are compressed to WebP in the browser and uploaded to the `club-media` bucket; the database stores the path.
 - **Don't commit build output.** `.next/`, `node_modules/` and `dist/` are listed in `.gitignore`.
 - If `npm run build` fails with **"Failed to fetch … from Google Fonts"**, the machine can't reach `fonts.googleapis.com`. Check your internet connection, VPN or proxy.
-
-## Supabase sign-up
-
-Бүртгэл болон имэйл баталгаажуулах тохиргоо: [docs/signup.md](docs/signup.md).

@@ -1,9 +1,9 @@
-// Browser upload helper for the `club-media` bucket. Rules: supabase/club-media-storage.sql
+// Browser upload helper for the `club-media` bucket. Rules: supabase/migrations/*_club_data.sql (storage section)
 import { createClient } from "@/lib/supabase/client";
 import { compressImage, type ImagePreset } from "@/lib/images/compress";
 import { CLUB_MEDIA_BUCKET, FOLDER, type ClubImageKind } from "./paths";
 
-const PRESET: Record<ClubImageKind, ImagePreset> = { logo: "logo", event: "event-cover" };
+const PRESET: Record<ClubImageKind, ImagePreset> = { logo: "logo", cover: "cover", post: "post", event: "event-cover" };
 
 // Compresses, uploads, returns the PATH to save in the DB.
 // New file name every time: no stale CDN cache, no overwrite permission needed.

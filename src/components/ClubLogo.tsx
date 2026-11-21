@@ -1,11 +1,9 @@
-"use client";
+import { clubImageUrl } from "@/lib/storage/paths";
+import type { Club } from "@/types/club";
 
-import { Club } from "@/lib/data";
-import { useClubRecord } from "@/providers/club-records-provider";
-
-export default function ClubLogo({ club, size = 40 }: { club: Club; size?: number }) {
-  // Supabase logo wins over the demo/static one
-  const src = useClubRecord(club.id)?.logoUrl ?? club.logo;
+/** Club logo from Supabase Storage, or the first letter of the name. */
+export default function ClubLogo({ club, size = 40 }: { club: Pick<Club, "name" | "logo">; size?: number }) {
+  const src = clubImageUrl(club.logo);
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" width={size} height={size} className="shrink-0 rounded-lg object-cover" style={{ width: size, height: size }} />

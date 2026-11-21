@@ -1,5 +1,6 @@
 import AuthForm from "@/components/AuthForm";
 
-export default function Page() {
-  return <AuthForm mode="up" />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
+  return <AuthForm mode="up" next={next} />;
 }

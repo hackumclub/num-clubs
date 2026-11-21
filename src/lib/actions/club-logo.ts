@@ -1,8 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
-import { requireClubPermission } from "@/lib/auth/access";
+import { checkClubPermission } from "@/lib/auth/access";
 import { CLUB_MEDIA_BUCKET, isClubLogoPath } from "@/lib/storage/paths";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -10,7 +8,9 @@ type Result = { ok: true } | { ok: false; error: string };
 // path = new logo path, or "" to remove the logo ("" because profile_picture may be NOT NULL).
 export async function setClubLogoAction(clubId: string, path: string): Promise<Result> {
   // never trust the client: re-check permission on the server
-  const { supabase } = await requireClubPermission(clubId, "club.update");
+  const ctx = await checkClubPermission(clubId, "club.update");
+  if (!ctx) return { ok: false, error: "Логог зөвхөн клубын админ өөрчилнө." };
+  const { supabase } = ctx;
 
   // only this club's own logo files are accepted
   if (path !== "" && !isClubLogoPath(clubId, path)) {
@@ -29,6 +29,5 @@ export async function setClubLogoAction(clubId: string, path: string): Promise<R
     await supabase.storage.from(CLUB_MEDIA_BUCKET).remove([old]);
   }
 
-  revalidatePath("/", "layout");
   return { ok: true };
 }

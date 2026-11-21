@@ -5,10 +5,13 @@ import EventCard from "@/components/EventCard"
 import Reveal from "@/components/Reveal"
 import RotatingWord from "@/components/RotatingWord"
 import HeroMotion from "@/components/motion/HeroMotion"
-import { clubs, events } from "@/lib/data"
+import { getLookups, listClubs, listEvents } from "@/lib/clubs/queries"
 
-export default function Home() {
+export default async function Home() {
+  const [allClubs, events, lookups] = await Promise.all([listClubs(), listEvents(true), getLookups()])
+  const clubs = allClubs.filter((c) => c.status === "active")
   const memberCount = clubs.reduce((sum, club) => sum + club.members, 0)
+  const next = events[0]
 
   return (
     <>
@@ -43,7 +46,7 @@ export default function Home() {
               </Link>
             </div>
             <div className="hero-entrance mt-12 max-w-3xl">
-              <HeroSearch />
+              <HeroSearch categories={lookups.categories} />
             </div>
           </div>
 
@@ -53,21 +56,19 @@ export default function Home() {
           <div className="hero-orbit hero-orbit-bottom" aria-hidden="true">
             <span>✦</span> create
           </div>
-          <div className="hero-club-card" aria-hidden="true">
-            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-[0.14em] text-white/60">
-              <span>Next up</span>
-              <span>10.18</span>
-            </div>
-            <p className="mt-5 text-2xl font-bold leading-none">
-              Tech
-              <br />
-              Meetup
-            </p>
-            <div className="mt-7 flex items-center gap-2 text-sm text-white/70">
-              <span className="size-2 rounded-full bg-[#a6ff79]" />
-              ИТС, 3-р байр
-            </div>
-          </div>
+          {next && (
+            <Link href={`/events/${next.id}`} className="hero-club-card z-20" aria-label={`Дараагийн эвент: ${next.title}`}>
+              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-[0.14em] text-white/60">
+                <span>Next up</span>
+                <span>{next.date.slice(5, 10)}</span>
+              </div>
+              <p className="mt-5 line-clamp-2 text-2xl font-bold leading-none">{next.title}</p>
+              <div className="mt-7 flex items-center gap-2 text-sm text-white/70">
+                <span className="size-2 shrink-0 rounded-full bg-[#a6ff79]" />
+                <span className="truncate">{next.place}</span>
+              </div>
+            </Link>
+          )}
         </HeroMotion>
       </section>
 
@@ -92,7 +93,7 @@ export default function Home() {
             </div>
             <div>
               <p className="text-3xl font-bold tracking-tight">
-                {memberCount}+
+                {memberCount}
               </p>
               <p className="mt-1 text-xs text-mute">гишүүд</p>
             </div>
@@ -121,6 +122,7 @@ export default function Home() {
             Бүх клубийг үзэх →
           </Link>
         </Reveal>
+        {!clubs.length && <p className="rounded-lg border border-dashed border-line p-12 text-center text-mute">Одоогоор клуб бүртгэгдээгүй байна.</p>}
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {clubs.slice(0, 6).map((club, index) => (
             <Reveal key={club.id} delay={index * 65}>
@@ -146,6 +148,7 @@ export default function Home() {
               Бүх эвентүүд →
             </Link>
           </Reveal>
+          {!events.length && <p className="rounded-lg border border-dashed border-ink/15 p-12 text-center text-mute">Удахгүй болох эвент алга.</p>}
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {events.slice(0, 3).map((event, index) => (
               <Reveal key={event.id} delay={index * 80}>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { imageToDataUrl } from "@/lib/image";
 import { statusMeta } from "@/lib/club-ops";
+import { uploadClubImage } from "@/lib/storage/club-media";
+import { clubImageUrl, type ClubImageKind } from "@/lib/storage/paths";
 import type { MemberStatus } from "@/types/club";
 
 export function Panel({ title, desc, actions, children, className = "" }: {
@@ -79,21 +80,22 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-line p-10 text-center text-sm text-mute">{children}</p>;
 }
 
-/** Upload, preview and remove one image. */
-export function ImagePicker({ value, onChange, maxSide = 1600, kind = "photo", className = "h-40", label = "Зураг оруулах", fallback }: {
-  value?: string; onChange: (v: string | undefined) => void; maxSide?: number; kind?: "photo" | "logo";
-  className?: string; label?: string; fallback?: ReactNode;
+/** Upload (to Supabase Storage), preview and remove one image. `value` is the storage path. */
+export function ImagePicker({ clubId, kind, value, onChange, className = "h-40", label = "Зураг оруулах", fallback, disabled }: {
+  clubId: string; kind: ClubImageKind; value?: string; onChange: (path: string | undefined) => void;
+  className?: string; label?: string; fallback?: ReactNode; disabled?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const src = clubImageUrl(value);
 
   async function pick(file: File | undefined) {
-    if (!file) return;
+    if (!file || disabled) return;
     setError("");
     setBusy(true);
     try {
-      onChange(await imageToDataUrl(file, maxSide, kind));
+      onChange(await uploadClubImage(clubId, kind, file));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
     } finally {
@@ -108,24 +110,28 @@ export function ImagePicker({ value, onChange, maxSide = 1600, kind = "photo", c
         role="button"
         tabIndex={0}
         aria-label={label}
-        onClick={() => input.current?.click()}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), input.current?.click())}
+        aria-disabled={disabled}
+        onClick={() => !disabled && input.current?.click()}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), !disabled && input.current?.click())}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files[0]); }}
-        className={`drop-zone relative overflow-hidden ${className}`}
+        className={`drop-zone relative overflow-hidden ${className} ${busy ? "opacity-60" : ""}`}
       >
-        {value ? (
+        {src ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="" className={`absolute inset-0 size-full ${kind === "logo" ? "object-contain p-2" : "object-cover"}`} />
+          <img src={src} alt="" className={`absolute inset-0 size-full ${kind === "logo" ? "object-contain p-2" : "object-cover"}`} />
         ) : (
-          fallback ?? <span className="px-4 text-center text-sm">{busy ? "Боловсруулж байна…" : `＋ ${label}`}<br /><span className="text-xs">эсвэл энд чирж оруулна уу</span></span>
+          fallback ?? <span className="px-4 text-center text-sm">{busy ? "Хуулж байна…" : `＋ ${label}`}<br /><span className="text-xs">эсвэл энд чирж оруулна уу</span></span>
         )}
+        {busy && src && <span className="absolute inset-x-0 bottom-0 bg-white/80 py-1 text-center text-xs">Хуулж байна…</span>}
       </div>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
-      <div className="mt-2 flex gap-4">
-        <button type="button" onClick={() => input.current?.click()} className="link-btn">{value ? "Солих" : "Сонгох"}</button>
-        {value && <button type="button" onClick={() => onChange(undefined)} className="link-btn link-btn-danger">Хасах</button>}
-      </div>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void pick(e.target.files?.[0])} />
+      {!disabled && (
+        <div className="mt-2 flex gap-4">
+          <button type="button" disabled={busy} onClick={() => input.current?.click()} className="link-btn">{value ? "Солих" : "Сонгох"}</button>
+          {value && <button type="button" disabled={busy} onClick={() => onChange(undefined)} className="link-btn link-btn-danger">Хасах</button>}
+        </div>
+      )}
       {error && <p role="alert" className="mt-1 text-xs text-[#d64545]">{error}</p>}
     </div>
   );
@@ -182,6 +188,7 @@ export function LinesEditor({ value, onChange, placeholder, addLabel = "＋ Мө
   );
 }
 
-export function SavedNote() {
-  return <span className="text-xs text-mute">✓ Өөрчлөлт автоматаар хадгалагдана</span>;
+/** Shown instead of a tab the user has no permission for. */
+export function NoAccess({ what }: { what: string }) {
+  return <Empty>{what} засах эрх танд алга. Клубын админаас эрх хүснэ үү.</Empty>;
 }

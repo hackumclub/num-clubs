@@ -1,13 +1,12 @@
 "use client";
 
-import { useCanUpdateClub, useClubState } from "@/hooks/use-club";
-import { categories, schools, type Category, type School } from "@/lib/data";
+import { saveProfileAction } from "@/lib/actions/club-admin";
 import { heroBackground, themes } from "@/lib/club-ops";
-import { useClubStore } from "@/stores/club.store";
-import { useClubRecord } from "@/providers/club-records-provider";
+import { clubImageUrl } from "@/lib/storage/paths";
 import LogoUploader from "./LogoUploader";
 import type { ClubProfile, CoverTheme, Socials } from "@/types/club";
-import { ConfirmButton, Field, ImagePicker, LinesEditor, Panel, SavedNote, TagInput } from "./ui";
+import { SaveStatus, useClub } from "./store";
+import { Field, ImagePicker, LinesEditor, NoAccess, Panel, TagInput } from "./ui";
 
 const socialFields: { key: keyof Socials; label: string; placeholder: string }[] = [
   { key: "facebook", label: "Facebook", placeholder: "https://facebook.com/…" },
@@ -16,24 +15,30 @@ const socialFields: { key: keyof Socials; label: string; placeholder: string }[]
   { key: "youtube", label: "YouTube", placeholder: "https://youtube.com/@…" },
 ];
 
-export default function ProfileTab({ clubId }: { clubId: string }) {
-  const { profile: p } = useClubState(clubId);
-  const record = useClubRecord(clubId); // set when this club exists in Supabase
-  const logo = record?.logoUrl ?? p.logo;
-  const canEditLogo = useCanUpdateClub(record?.uuid);
-  const update = useClubStore((s) => s.update);
-  const reset = useClubStore((s) => s.reset);
-  const set = (patch: Partial<ClubProfile>) => update(clubId, (s) => ({ ...s, profile: { ...s.profile, ...patch } }));
+export default function ProfileTab() {
+  const { s, clubId, lookups, can, autosave } = useClub();
+  const p = s.profile;
+  const logo = clubImageUrl(p.logo);
+  const cover = clubImageUrl(p.cover);
+  // The whole page is saved after a short pause in typing.
+  const set = (patch: Partial<ClubProfile>) =>
+    autosave("profile", (st) => ({ ...st, profile: { ...st.profile, ...patch } }), (st) => saveProfileAction(clubId, st.profile));
+  // Logo is saved by its own action; only mirror it locally.
+  const setLogo = (path: string | undefined) => autosave("logo", (st) => ({ ...st, profile: { ...st.profile, logo: path } }), async () => ({ ok: true }), 0);
+
+  if (!can("club.update")) return <NoAccess what="Клубын хуудас" />;
+  const categories = lookups.categories.includes(p.category) || !p.category ? lookups.categories : [p.category, ...lookups.categories];
+  const schools = lookups.schools.includes(p.school) || !p.school ? lookups.schools : [p.school, ...lookups.schools];
 
   return (
     <div className="space-y-6">
       <Panel
         title="Нүүр зураг"
         desc="Клубын хуудасны дээд хэсэгт харагдана. Зураг оруулаагүй үед доорх өнгөний загвар ашиглагдана."
-        actions={<SavedNote />}
+        actions={<SaveStatus />}
       >
         {/* Live preview of the hero */}
-        <div className="relative overflow-hidden rounded-2xl px-6 py-8 text-white" style={heroBackground(p.cover, p.theme)}>
+        <div className="relative overflow-hidden rounded-2xl px-6 py-8 text-white" style={heroBackground(cover, p.theme)}>
           <div className="flex items-center gap-3">
             <span className="rounded-xl bg-white/95 p-1">
               {logo ? (
@@ -52,7 +57,7 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
         <div className="mt-5 grid gap-6 md:grid-cols-[1fr_200px]">
           <div>
             <p className="label">Зураг</p>
-            <ImagePicker value={p.cover} onChange={(cover) => set({ cover })} label="Нүүр зураг оруулах" className="h-36" />
+            <ImagePicker clubId={clubId} kind="cover" value={p.cover} onChange={(cover) => set({ cover })} label="Нүүр зураг оруулах" className="h-36" />
             <p className="label mt-5">Өнгөний загвар</p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(themes) as CoverTheme[]).map((t) => (
@@ -71,11 +76,7 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
           </div>
           <div>
             <p className="label">Лого</p>
-            {record ? (
-              <LogoUploader clubUuid={record.uuid} url={record.logoUrl} canEdit={canEditLogo} />
-            ) : (
-              <ImagePicker value={p.logo} onChange={(logo) => set({ logo })} kind="logo" maxSide={256} label="Лого" className="aspect-square" />
-            )}
+            <LogoUploader clubUuid={clubId} url={logo} canEdit onChange={setLogo} />
           </div>
         </div>
       </Panel>
@@ -83,15 +84,15 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
       <Panel title="Үндсэн мэдээлэл">
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Клубын нэр" className="md:col-span-3">
-            <input value={p.name} onChange={(e) => set({ name: e.target.value })} className="input" />
+            <input value={p.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} className="input" />
           </Field>
           <Field label="Ангилал">
-            <select value={p.category} onChange={(e) => set({ category: e.target.value as Category })} className="input">
+            <select value={p.category} onChange={(e) => set({ category: e.target.value })} className="input">
               {categories.map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
           <Field label="Сургууль">
-            <select value={p.school} onChange={(e) => set({ school: e.target.value as School })} className="input">
+            <select value={p.school} onChange={(e) => set({ school: e.target.value })} className="input">
               {schools.map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
@@ -99,10 +100,10 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
             <input type="number" min={1950} max={2100} value={p.founded} onChange={(e) => set({ founded: Number(e.target.value) || p.founded })} className="input" />
           </Field>
           <Field label="Зорилго (товч танилцуулга)" hint="Клубын карт болон хуудасны дээд хэсэгт харагдана" className="md:col-span-3">
-            <textarea value={p.desc} onChange={(e) => set({ desc: e.target.value })} rows={3} className="input resize-y" />
+            <textarea value={p.desc} maxLength={2000} onChange={(e) => set({ desc: e.target.value })} rows={3} className="input resize-y" />
           </Field>
           <Field label="Алсын хараа" className="md:col-span-3">
-            <textarea value={p.vision} onChange={(e) => set({ vision: e.target.value })} rows={3} className="input resize-y" />
+            <textarea value={p.vision} maxLength={2000} onChange={(e) => set({ vision: e.target.value })} rows={3} className="input resize-y" />
           </Field>
           <div className="md:col-span-3">
             <span className="label">Таг</span>
@@ -120,7 +121,7 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
           <div className="space-y-3">
             {socialFields.map((f) => (
               <Field key={f.key} label={f.label}>
-                <input type="url" value={p.socials[f.key]} onChange={(e) => set({ socials: { ...p.socials, [f.key]: e.target.value } })} placeholder={f.placeholder} className="input input-sm" />
+                <input type="url" maxLength={300} value={p.socials[f.key]} onChange={(e) => set({ socials: { ...p.socials, [f.key]: e.target.value } })} placeholder={f.placeholder} className="input input-sm" />
               </Field>
             ))}
           </div>
@@ -137,6 +138,7 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
                   value={a.title}
                   onChange={(e) => set({ activities: p.activities.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })}
                   placeholder="Гарчиг"
+                  maxLength={80}
                   aria-label={`${i + 1}-р үйл ажиллагааны гарчиг`}
                   className="min-w-0 flex-1 bg-transparent font-semibold outline-none"
                 />
@@ -146,6 +148,7 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
                 value={a.body}
                 onChange={(e) => set({ activities: p.activities.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)) })}
                 rows={2}
+                maxLength={400}
                 placeholder="Товч тайлбар"
                 aria-label={`${i + 1}-р үйл ажиллагааны тайлбар`}
                 className="mt-2 w-full resize-none bg-transparent text-sm text-mute outline-none"
@@ -158,11 +161,6 @@ export default function ProfileTab({ clubId }: { clubId: string }) {
         </button>
       </Panel>
 
-      <div className="flex justify-end">
-        <ConfirmButton onConfirm={() => reset(clubId, "profile")} confirmLabel="Хуудасны бүх өөрчлөлт устна. Дахин дарна уу">
-          Клубын хуудсыг анхны байдалд нь оруулах
-        </ConfirmButton>
-      </div>
     </div>
   );
 }

@@ -1,28 +1,24 @@
 "use client";
 
 import { Stat } from "@/components/DashShell";
-import { useClubState } from "@/hooks/use-club";
 import {
   attendees,
-  fmtDay,
-  fmtMeetingDate,
   meetingCounts,
   memberAttendance,
   memberCount,
-  parseLocal,
   statusColor,
   statusMeta,
   statusOrder,
-  takenSeats,
 } from "@/lib/club-ops";
+import { fmtDay, fmtMeetingDate } from "@/lib/dates";
+import { useClub } from "./store";
 import { Panel } from "./ui";
 
-export default function OverviewTab({ clubId, go }: { clubId: string; go: (tab: string) => void }) {
-  const s = useClubState(clubId);
+export default function OverviewTab({ go }: { go: (tab: string) => void }) {
+  const { s, can } = useClub();
   const pending = s.applications.filter((a) => a.state === "pending");
-  const upcoming = s.events
-    .filter((e) => parseLocal(e.date) >= new Date())
-    .sort((a, b) => parseLocal(a.date).getTime() - parseLocal(b.date).getTime());
+  const now = new Date().toISOString();
+  const upcoming = s.events.filter((e) => e.startsAt >= now).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const people = attendees(s.members, false);
   const recent = s.meetings.slice(0, 4);
   const rates = recent.map((m) => meetingCounts(m, people).rate).filter((r): r is number => r !== null);
@@ -40,12 +36,18 @@ export default function OverviewTab({ clubId, go }: { clubId: string; go: (tab: 
         <Stat label="Дундаж ирц" value={avg === null ? "—" : `${avg}%`} note={`Сүүлийн ${rates.length} хурал`} />
       </div>
 
+      {s.status !== "active" && (
+        <div className="notice-warn rounded-2xl p-4 text-sm">
+          Клуб нийтлэгдээгүй байна: нийтийн хуудас харагдахгүй, анкет хүлээн авахгүй. Системийн админ нийтэлнэ.
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => go("attendance")} className="btn !py-2 !text-sm">✓ Ирц бүртгэх</button>
-        <button onClick={() => go("posts")} className="btn-ghost !py-2 !text-sm">＋ Мэдэгдэл нийтлэх</button>
-        <button onClick={() => go("events")} className="btn-ghost !py-2 !text-sm">＋ Арга хэмжээ нэмэх</button>
-        <button onClick={() => go("form")} className="btn-ghost !py-2 !text-sm">Анкет засах</button>
-        <button onClick={() => go("page")} className="btn-ghost !py-2 !text-sm">Клубын хуудас засах</button>
+        {can("members.manage") && <button onClick={() => go("attendance")} className="btn !py-2 !text-sm">✓ Ирц бүртгэх</button>}
+        {can("content.publish") && <button onClick={() => go("posts")} className="btn-ghost !py-2 !text-sm">＋ Мэдэгдэл нийтлэх</button>}
+        {can("content.publish") && <button onClick={() => go("events")} className="btn-ghost !py-2 !text-sm">＋ Арга хэмжээ нэмэх</button>}
+        {can("forms.manage") && <button onClick={() => go("form")} className="btn-ghost !py-2 !text-sm">Анкет засах</button>}
+        {can("club.update") && <button onClick={() => go("page")} className="btn-ghost !py-2 !text-sm">Клубын хуудас засах</button>}
       </div>
 
       {missing.length > 0 && (
@@ -119,7 +121,7 @@ export default function OverviewTab({ clubId, go }: { clubId: string; go: (tab: 
           {upcoming.length ? (
             <ul className="divide-y divide-line">
               {upcoming.slice(0, 4).map((e) => {
-                const taken = takenSeats(e, s.registrations[e.id]);
+                const taken = Math.max(e.taken, s.registrations[e.id]?.length ?? 0);
                 return (
                   <li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                     <div className="min-w-0">

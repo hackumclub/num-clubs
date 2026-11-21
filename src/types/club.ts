@@ -1,6 +1,36 @@
-import type { Activity, Category, Event, School } from "@/lib/data";
+/*
+ * Shapes the UI works with. Rows from Supabase are mapped into these in `src/lib/clubs/mappers.ts`.
+ * Image fields hold a storage PATH in the `club-media` bucket (never a URL); render with `clubImageUrl()`.
+ */
 
-/* ---------- Club page ---------- */
+/* ---------- Lookups (editable by the super admin) ---------- */
+
+export type Category = string;
+export type School = string;
+
+export type Lookups = { categories: Category[]; schools: School[] };
+
+/* ---------- Clubs ---------- */
+
+export type ClubStatus = "active" | "pending" | "hidden";
+
+/** A club as cards and lists show it. */
+export type Club = {
+  id: string;
+  slug: string;
+  name: string;
+  category: Category;
+  school: School;
+  members: number;
+  founded: number;
+  tags: string[];
+  desc: string;
+  /** storage path */
+  logo?: string;
+  status: ClubStatus;
+};
+
+export type Activity = { title: string; body: string };
 
 export type CoverTheme = "blue" | "violet" | "emerald" | "sunset" | "graphite";
 
@@ -15,8 +45,9 @@ export type ClubProfile = {
   desc: string;
   vision: string;
   tags: string[];
+  /** storage path (clubs.profile_picture) */
   logo?: string;
-  /** Uploaded cover photo (data URL). Without one, the hero uses `theme`. */
+  /** storage path. Without one, the hero uses `theme`. */
   cover?: string;
   theme: CoverTheme;
   requirements: string[];
@@ -33,6 +64,7 @@ export type Post = {
   kind: PostKind;
   title: string;
   body: string;
+  /** storage path */
   image?: string;
   pinned: boolean;
   /** ISO date-time */
@@ -79,7 +111,9 @@ export type RecruitForm = {
 
 export type Answer = string | string[];
 
-export type ApplicationState = "pending" | "ok" | "no";
+export type ApplicationState = "pending" | "ok" | "no" | "withdrawn";
+
+export type ApplicationAnswer = { qid: string; core?: CoreKey; label: string; value: Answer };
 
 export type Application = {
   id: string;
@@ -87,15 +121,28 @@ export type Application = {
   submittedAt: string;
   name: string;
   school: string;
+  /** Account email of the applicant (from Supabase Auth). */
+  email: string;
   state: ApplicationState;
   note: string;
   /** Each answer keeps the question's label, so later form edits don't scramble old applications. */
-  answers: { qid: string; core?: CoreKey; label: string; value: Answer }[];
-  /** Member created when this application was approved. */
+  answers: ApplicationAnswer[];
+  /** Roster member created when this application was approved. */
   memberId?: string;
 };
 
-/* ---------- Members ---------- */
+/** What an applicant sees about their own application. */
+export type MyApplication = {
+  id: string;
+  clubId: string;
+  clubSlug: string;
+  clubName: string;
+  clubLogo?: string;
+  state: ApplicationState;
+  submittedAt: string;
+};
+
+/* ---------- Members (club roster) ---------- */
 
 export type MemberStatus = "active" | "probation" | "leave" | "inactive" | "left";
 
@@ -114,6 +161,8 @@ export type Member = {
   email: string;
   /** yyyy-mm-dd */
   joinedAt: string;
+  /** Set when the member has an account (joined through the anket). */
+  userId?: string;
 };
 
 /* ---------- Attendance ---------- */
@@ -124,7 +173,7 @@ export type Meeting = {
   id: string;
   title: string;
   kind: string;
-  /** yyyy-mm-ddThh:mm (local time) */
+  /** yyyy-mm-ddThh:mm in Ulaanbaatar time */
   date: string;
   place: string;
   marks: Record<string, Mark>;
@@ -132,29 +181,76 @@ export type Meeting = {
 
 /* ---------- Events ---------- */
 
-export type ClubEvent = Event & { cover?: string };
+export type ClubEvent = {
+  id: string;
+  title: string;
+  clubId: string;
+  /** ISO date-time */
+  startsAt: string;
+  /** "2026.10.18 18:00" in Ulaanbaatar time, for display */
+  date: string;
+  place: string;
+  price: number;
+  seats: number;
+  /** Registrations so far. */
+  taken: number;
+  desc: string;
+  /** storage path */
+  cover?: string;
+};
+
+/** An event with the club it belongs to, for public lists. */
+export type EventWithClub = ClubEvent & { club: Pick<Club, "id" | "slug" | "name" | "logo"> };
 
 export type Registrant = { id: string; name: string; phone: string; at: string };
 
-/* ---------- Supabase link ---------- */
+/* ---------- Reviews ---------- */
 
-// A demo club (static id) matched to its Supabase row by slug.
-export type ClubRecord = {
-  demoId: string;
-  uuid: string;
-  logoUrl?: string;
+export type Review = {
+  id: string;
+  rating: number;
+  title: string;
+  body: string;
+  author: string;
+  createdAt: string;
+  mine: boolean;
 };
 
-/* ---------- Whole club ---------- */
+/* ---------- Per-club lists the president can edit ---------- */
+
+export type ClubSettings = {
+  /** Roles a roster member can have (Ерөнхийлөгч, Гишүүн, ...). */
+  roles: string[];
+  /** Leave terms offered for members on leave. */
+  terms: string[];
+  /** Kinds of meetings (Хурал, Бэлтгэл, ...). */
+  meetingKinds: string[];
+};
+
+/* ---------- Whole club (president dashboard) ---------- */
 
 export type ClubState = {
   profile: ClubProfile;
+  status: ClubStatus;
   form: RecruitForm;
   applications: Application[];
   members: Member[];
-  roles: string[];
+  settings: ClubSettings;
   meetings: Meeting[];
   posts: Post[];
   events: ClubEvent[];
   registrations: Record<string, Registrant[]>;
+};
+
+/** The public club page. */
+export type PublicClub = {
+  id: string;
+  slug: string;
+  status: ClubStatus;
+  profile: ClubProfile;
+  members: number;
+  form: RecruitForm;
+  posts: Post[];
+  events: ClubEvent[];
+  reviews: Review[];
 };

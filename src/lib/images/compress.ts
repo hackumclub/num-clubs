@@ -1,7 +1,7 @@
 // Browser-only image compression: decode -> resize -> WebP (jSquash = Squoosh codecs in WASM).
 // jSquash is imported lazily, so the WASM only downloads when someone picks an image.
 
-export type ImagePreset = "logo" | "event-cover";
+export type ImagePreset = "logo" | "cover" | "post" | "event-cover";
 
 type PresetConfig = {
   maxSide: number; // longest side in px
@@ -15,6 +15,10 @@ export const PRESETS: Record<ImagePreset, PresetConfig> = {
   logo: { maxSide: 256, quality: 85, minQuality: 50, maxBytes: 100 * 1024 },
   // shown at most ~582 px wide, so 1200 covers 2x screens
   "event-cover": { maxSide: 1200, quality: 80, minQuality: 45, maxBytes: 400 * 1024 },
+  // full-width club page hero
+  cover: { maxSide: 1600, quality: 78, minQuality: 45, maxBytes: 450 * 1024 },
+  // news / notice image, shown at most ~1200 px wide
+  post: { maxSide: 1200, quality: 80, minQuality: 45, maxBytes: 400 * 1024 },
 };
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];

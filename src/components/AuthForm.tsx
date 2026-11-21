@@ -15,9 +15,13 @@ const roles: { id: LoginRoleT; label: string }[] = [
   { id: "club_admin", label: "Клубын ерөнхийлөгч" },
 ];
 
-export default function AuthForm({ mode, confirmationError = false }: { mode: "in" | "up"; confirmationError?: boolean }) {
+// Only same-site paths: "/clubs/x/apply" yes, "//evil.com" or "https://…" no.
+const safeNext = (next?: string) => (next && /^\/(?![/\\])/.test(next) ? next : undefined);
+
+export default function AuthForm({ mode, confirmationError = false, next: rawNext }: { mode: "in" | "up"; confirmationError?: boolean; next?: string }) {
   const up = mode === "up";
-  const signupFlow = useSignup();
+  const next = safeNext(rawNext);
+  const signupFlow = useSignup(next);
   const setAuthState = useAuthStore((state) => state.setAuthState);
 
   const inFlight = useRef(false);
@@ -69,7 +73,7 @@ export default function AuthForm({ mode, confirmationError = false }: { mode: "i
       }
 
       setAuthState(result.user, result.access);
-      router.replace("/profile");
+      router.replace(next ?? "/profile");
       router.refresh();
     } catch {
       setError("root", {
@@ -228,7 +232,7 @@ export default function AuthForm({ mode, confirmationError = false }: { mode: "i
         <p className="text-center text-sm text-mute">
           {up ? "Бүртгэлтэй юу? " : "Бүртгэлгүй юу? "}
           <Link
-            href={up ? "/sign-in" : "/sign-up"}
+            href={`${up ? "/sign-in" : "/sign-up"}${next ? `?next=${encodeURIComponent(next)}` : ""}`}
             className="text-ink underline"
           >
             {up ? "Нэвтрэх" : "Бүртгүүлэх"}

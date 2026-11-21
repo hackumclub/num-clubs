@@ -5,7 +5,9 @@ import { setClubLogoAction } from "@/lib/actions/club-logo";
 import { deleteClubImage, uploadClubImage } from "@/lib/storage/club-media";
 
 // Logo upload for a club that exists in Supabase: compress -> upload -> save path (server action).
-export default function LogoUploader({ clubUuid, url, canEdit }: { clubUuid: string; url?: string; canEdit: boolean }) {
+export default function LogoUploader({ clubUuid, url, canEdit, onChange }: {
+  clubUuid: string; url?: string; canEdit: boolean; onChange?: (path: string | undefined) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,6 +21,7 @@ export default function LogoUploader({ clubUuid, url, canEdit }: { clubUuid: str
       path = await uploadClubImage(clubUuid, "logo", file);
       const res = await setClubLogoAction(clubUuid, path);
       if (!res.ok) throw new Error(res.error);
+      onChange?.(path);
     } catch (e) {
       // save refused: don't leave an orphan file behind
       if (path) void deleteClubImage(path);
@@ -34,6 +37,7 @@ export default function LogoUploader({ clubUuid, url, canEdit }: { clubUuid: str
     setBusy(true);
     const res = await setClubLogoAction(clubUuid, "");
     if (!res.ok) setError(res.error);
+    else onChange?.(undefined);
     setBusy(false);
   }
 
@@ -49,7 +53,7 @@ export default function LogoUploader({ clubUuid, url, canEdit }: { clubUuid: str
             <span className="px-4 text-center text-sm text-mute">Лого байхгүй</span>
           )}
         </div>
-        <p className="mt-2 text-xs text-mute text-red-500">Логог зөвхөн клубын админ өөрчилнө.</p>
+        <p className="mt-2 text-xs text-[#d64545]">Логог зөвхөн клубын админ өөрчилнө.</p>
       </div>
     );
   }

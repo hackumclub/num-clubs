@@ -3,9 +3,6 @@ import { Inter, Leckerli_One } from "next/font/google";
 import { AuthProvider } from "@/lib/auth";
 import { readAuthState } from "@/lib/auth/access";
 import { AuthProvider as SupabaseAuthProvider } from "@/providers/auth-provider";
-import { ClubRecordsProvider } from "@/providers/club-records-provider";
-import { getClubRecords } from "@/lib/clubs/records";
-import ClubStoreHydrator from "@/components/ClubStoreHydrator";
 
 import "./globals.css";
 
@@ -20,7 +17,7 @@ const leckerli = Leckerli_One({
 });
 
 export const metadata: Metadata = {
-  title: "Club — Их сургуулийн клубууд",
+  title: { default: "Club — Их сургуулийн клубууд", template: "%s · Club" },
   description:
     "Их сургуулийн оюутны клубүүдийг нэг дор: клуб хайх, арга хэмжээнд бүртгүүлэх, клубт элсэх.",
 };
@@ -30,20 +27,23 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [{ user, access }, clubRecords] = await Promise.all([
-    readAuthState(),
-    getClubRecords(),
-  ]);
+  const { user, access } = await readAuthState();
 
   return (
-    <html lang="mn" className={`${inter.variable} ${leckerli.variable}`}>
+    // suppressHydrationWarning: the theme script below adds "dark" before React loads.
+    <html lang="mn" className={`${inter.variable} ${leckerli.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Same rule as ThemeToggle: saved choice, else the OS setting. Runs before paint, so no light flash. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("club-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.classList.toggle("dark",t==="dark")}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body>
         <SupabaseAuthProvider initialUser={user} initialAccess={access}>
-          <ClubRecordsProvider records={clubRecords}>
-            <AuthProvider>{children}</AuthProvider>
-          </ClubRecordsProvider>
+          <AuthProvider>{children}</AuthProvider>
         </SupabaseAuthProvider>
-        <ClubStoreHydrator />
       </body>
     </html>
   );

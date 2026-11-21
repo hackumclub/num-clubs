@@ -1,72 +1,55 @@
 "use client";
+
 import Link from "next/link";
 import { useState } from "react";
 import RecruitFormView from "@/components/RecruitFormView";
-import { useClubState, useClubView, useHydrated } from "@/hooks/use-club";
-import { answerText, uid } from "@/lib/club-ops";
-import { useClubStore } from "@/stores/club.store";
-import type { Answer, Application } from "@/types/club";
+import { submitApplicationAction } from "@/lib/actions/club-public";
+import type { Answer, RecruitForm } from "@/types/club";
 
-export default function ApplyForm({ clubId }: { clubId: string }) {
-  const club = useClubView(clubId);
-  return (
-    <>
-      <div className="text-center">
-        <p className="eyebrow">JOIN / {club.category}</p>
-        <h1 className="mt-3 text-[clamp(2.7rem,7vw,4.5rem)] font-black leading-none tracking-[-0.07em]">
-          Нэгдээрэй.
-        </h1>
-        <p className="mt-4 text-xl text-mute">{club.name}</p>
-      </div>
-      <ApplyBody clubId={clubId} />
-    </>
-  );
-}
-
-function ApplyBody({ clubId }: { clubId: string }) {
-  const { form } = useClubState(clubId);
-  const hydrated = useHydrated();
-  const update = useClubStore((s) => s.update);
+/** The recruitment form as the president built it; sends the answers to Supabase. */
+export default function ApplyForm({ clubId, slug, form, initial, reapply }: {
+  clubId: string; slug: string; form: RecruitForm; initial: Record<string, Answer>; reapply?: boolean;
+}) {
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (sent)
     return (
       <div role="status" className="w-full rounded-2xl bg-white p-10 text-center">
         <p className="text-2xl font-semibold">Таны хүсэлт илгээгдлээ</p>
         <p className="mt-2 text-mute">{form.successMessage}</p>
-        <Link href={`/clubs/${clubId}`} className="btn-ghost mt-6">Клуб руу буцах</Link>
+        <div className="mt-6 flex justify-center gap-2">
+          <Link href="/profile" className="btn">Профайл</Link>
+          <Link href={`/clubs/${slug}`} className="btn-ghost">Клуб руу буцах</Link>
+        </div>
       </div>
     );
 
-  if (!hydrated) return <div className="h-96 w-full animate-pulse rounded-2xl bg-white" aria-hidden="true" />;
-
-  if (!form.open)
-    return (
-      <div className="w-full rounded-2xl bg-white p-10 text-center">
-        <p className="text-2xl font-semibold">Элсэлт түр хаалттай</p>
-        <p className="mt-2 text-mute">Клуб одоогоор шинэ гишүүн авахгүй байна. Мэдэгдлийг клубын хуудаснаас хараарай.</p>
-        <Link href={`/clubs/${clubId}`} className="btn-ghost mt-6">Клуб руу буцах</Link>
-      </div>
-    );
-
-  function submit(answers: Record<string, Answer>) {
-    const list = form.questions
-      .filter((q) => !q.hidden)
-      .map((q) => ({ qid: q.id, core: q.core, label: q.label, value: answers[q.id] ?? "" }));
-    const core = (key: string) => answerText(list.find((a) => a.core === key)?.value);
-    const app: Application = {
-      id: uid("a"),
-      submittedAt: new Date().toISOString(),
-      name: core("name") || "Нэргүй",
-      school: [core("school"), core("year")].filter(Boolean).join(" · "),
-      state: "pending",
-      note: "",
-      answers: list,
-    };
-    update(clubId, (s) => ({ ...s, applications: [app, ...s.applications] }));
-    setSent(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  async function submit(answers: Record<string, Answer>) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await submitApplicationAction(clubId, answers);
+      if (!res.ok) return setError(res.error);
+      setSent(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      setError("Сервертэй холбогдож чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return <RecruitFormView form={form} onSubmit={submit} />;
+  return (
+    <>
+      {reapply && (
+        <p className="w-full rounded-2xl bg-white p-4 text-center text-sm text-mute">
+          Өмнөх анкетад татгалзсан хариу ирсэн. Шинээр анкет илгээж болно.
+        </p>
+      )}
+      {form.title && <p className="text-center text-lg font-semibold">{form.title}</p>}
+      <RecruitFormView form={form} initial={initial} onSubmit={(a) => void submit(a)} submitting={busy} error={error} />
+    </>
+  );
 }

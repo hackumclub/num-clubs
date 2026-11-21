@@ -39,9 +39,13 @@ export default function HeroMotion({
           { scale: 0.94, xPercent: -3, yPercent: 2, opacity: 0.65, duration: 12, ease: EASE.inOut, repeat: -1, yoyo: true },
         )
 
-        gsap.to(".hero-orbit-top", { y: -14, duration: 2.5, ease: EASE.float, repeat: -1, yoyo: true })
-        gsap.to(".hero-orbit-bottom", { y: 12, duration: 3.25, ease: EASE.float, repeat: -1, yoyo: true })
-        gsap.to(".hero-club-card", { y: -14, duration: 3, delay: 0.6, ease: EASE.float, repeat: -1, yoyo: true })
+        // Only the home hero has these; other pages share this component.
+        const float = (selector: string, vars: gsap.TweenVars) => {
+          if (ref.current?.querySelector(selector)) gsap.to(selector, vars)
+        }
+        float(".hero-orbit-top", { y: -14, duration: 2.5, ease: EASE.float, repeat: -1, yoyo: true })
+        float(".hero-orbit-bottom", { y: 12, duration: 3.25, ease: EASE.float, repeat: -1, yoyo: true })
+        float(".hero-club-card", { y: -14, duration: 3, delay: 0.6, ease: EASE.float, repeat: -1, yoyo: true })
       })
 
       // Reduced motion: show everything at rest.

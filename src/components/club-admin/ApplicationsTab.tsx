@@ -1,11 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useClubState } from "@/hooks/use-club";
-import { answerText, approve, downloadCsv, fmtDay, setApplicationState } from "@/lib/club-ops";
-import { useClubStore } from "@/stores/club.store";
+import {
+  approveApplicationAction,
+  deleteApplicationAction,
+  setApplicationNoteAction,
+  setApplicationStateAction,
+} from "@/lib/actions/club-admin";
+import { answerText, applicationStateMeta, approve, downloadCsv, newId, setApplicationState } from "@/lib/club-ops";
+import { fmtDateTime, fmtDay } from "@/lib/dates";
 import type { Application, ApplicationState } from "@/types/club";
-import { ConfirmButton, Empty } from "./ui";
+import { useAdminApi, useClub } from "./store";
+import { ConfirmButton, Empty, NoAccess } from "./ui";
 
 const filters: { id: ApplicationState | "all"; label: string }[] = [
   { id: "pending", label: "Хүлээгдэж буй" },
@@ -13,34 +19,54 @@ const filters: { id: ApplicationState | "all"; label: string }[] = [
   { id: "no", label: "Татгалзсан" },
   { id: "all", label: "Бүгд" },
 ];
-const stateMeta: Record<ApplicationState, { label: string; pill: string }> = {
-  pending: { label: "Хүлээгдэж буй", pill: "pill-wait" },
-  ok: { label: "Зөвшөөрсөн", pill: "pill-ok" },
-  no: { label: "Татгалзсан", pill: "pill-no" },
-};
+const stateMeta = applicationStateMeta;
 
-export default function ApplicationsTab({ clubId, go }: { clubId: string; go: (tab: string) => void }) {
-  const s = useClubState(clubId);
-  const update = useClubStore((st) => st.update);
+export default function ApplicationsTab({ go }: { go: (tab: string) => void }) {
+  const { s, clubId, slug, can, mutate, autosave } = useClub();
+  const api = useAdminApi();
   const [filter, setFilter] = useState<ApplicationState | "all">("pending");
   const [q, setQ] = useState("");
   const count = (f: ApplicationState | "all") => (f === "all" ? s.applications.length : s.applications.filter((a) => a.state === f).length);
   const list = s.applications.filter(
-    (a) => (filter === "all" || a.state === filter) && (a.name + a.school).toLowerCase().includes(q.trim().toLowerCase()),
+    (a) => (filter === "all" || a.state === filter) && (a.name + a.school + a.email).toLowerCase().includes(q.trim().toLowerCase()),
   );
+  const canDecide = can("members.manage");
+
+  if (!can("responses.read")) return <NoAccess what="Элсэх хүсэлт" />;
 
   function exportCsv() {
     const labels = [...new Set(s.applications.flatMap((a) => a.answers.map((x) => x.label)))];
-    downloadCsv(`elselt-${clubId}.csv`, [
-      ["Илгээсэн", "Төлөв", ...labels, "Тэмдэглэл"],
+    downloadCsv(`elselt-${slug}.csv`, [
+      ["Илгээсэн", "Төлөв", "Бүртгэлийн имэйл", ...labels, "Тэмдэглэл"],
       ...s.applications.map((a) => [
-        fmtDay(a.submittedAt),
+        fmtDateTime(a.submittedAt),
         stateMeta[a.state].label,
+        a.email,
         ...labels.map((l) => answerText(a.answers.find((x) => x.label === l)?.value)),
         a.note,
       ]),
     ]);
   }
+
+  const approveApp = async (id: string) => {
+    const memberId = newId();
+    const res = await mutate((st) => approve(st, id, memberId), () => approveApplicationAction(clubId, id, memberId));
+    if (res.ok && (res.data as { memberId?: string } | undefined)?.memberId !== memberId) api.reload();
+  };
+  const setState = async (id: string, state: "pending" | "no") => {
+    const wasApproved = s.applications.find((a) => a.id === id)?.state === "ok";
+    const res = await mutate((st) => setApplicationState(st, id, state), () => setApplicationStateAction(clubId, id, state));
+    // Undoing an approval may keep the member (as "left") when they already have attendance.
+    if (res.ok && wasApproved) api.reload();
+  };
+  const setNote = (id: string, note: string) =>
+    autosave(
+      `note:${id}`,
+      (st) => ({ ...st, applications: st.applications.map((x) => (x.id === id ? { ...x, note } : x)) }),
+      (st) => setApplicationNoteAction(clubId, id, st.applications.find((x) => x.id === id)?.note ?? ""),
+    );
+  const remove = (id: string) =>
+    void mutate((st) => ({ ...st, applications: st.applications.filter((x) => x.id !== id) }), () => deleteApplicationAction(clubId, id));
 
   return (
     <div className="space-y-5">
@@ -62,25 +88,30 @@ export default function ApplicationsTab({ clubId, go }: { clubId: string; go: (t
             <ApplicationCard
               key={a.id}
               app={a}
-              onApprove={() => update(clubId, (st) => approve(st, a.id))}
-              onSet={(state) => update(clubId, (st) => setApplicationState(st, a.id, state))}
-              onNote={(note) => update(clubId, (st) => ({ ...st, applications: st.applications.map((x) => (x.id === a.id ? { ...x, note } : x)) }))}
-              onDelete={() => update(clubId, (st) => ({ ...st, applications: st.applications.filter((x) => x.id !== a.id) }))}
+              canDecide={canDecide}
+              onApprove={() => void approveApp(a.id)}
+              onSet={(state) => void setState(a.id, state)}
+              onNote={(note) => setNote(a.id, note)}
+              onDelete={() => remove(a.id)}
               onMembers={() => go("members")}
             />
           ))}
         </div>
       ) : (
         <Empty>
-          {filter === "pending" ? "Шийдвэрлэх хүсэлт алга. Шинэ анкет ирэхэд энд харагдана." : "Хүсэлт олдсонгүй."}
+          {filter === "pending"
+            ? s.form.open
+              ? "Шийдвэрлэх хүсэлт алга. Шинэ анкет ирэхэд энд харагдана."
+              : "Шийдвэрлэх хүсэлт алга. Элсэлт хаалттай байна — «Элсэлтийн анкет» хэсгээс нээнэ үү."
+            : "Хүсэлт олдсонгүй."}
         </Empty>
       )}
     </div>
   );
 }
 
-function ApplicationCard({ app, onApprove, onSet, onNote, onDelete, onMembers }: {
-  app: Application; onApprove: () => void; onSet: (s: "pending" | "no") => void; onNote: (n: string) => void; onDelete: () => void; onMembers: () => void;
+function ApplicationCard({ app, canDecide, onApprove, onSet, onNote, onDelete, onMembers }: {
+  app: Application; canDecide: boolean; onApprove: () => void; onSet: (s: "pending" | "no") => void; onNote: (n: string) => void; onDelete: () => void; onMembers: () => void;
 }) {
   const [open, setOpen] = useState(app.state === "pending");
   const why = app.answers.find((x) => x.core === "motivation");
@@ -93,7 +124,10 @@ function ApplicationCard({ app, onApprove, onSet, onNote, onDelete, onMembers }:
           <p className="font-semibold">
             {app.name} <span className="ml-1 text-xs font-normal text-mute">{app.school}</span>
           </p>
-          <p className="mt-0.5 text-xs text-mute">Илгээсэн: {fmtDay(app.submittedAt)}</p>
+          <p className="mt-0.5 text-xs text-mute">
+            Илгээсэн: {fmtDay(app.submittedAt)}
+            {app.email && <> · <a href={`mailto:${app.email}`} className="underline-offset-4 hover:underline">{app.email}</a></>}
+          </p>
         </div>
         <span className={`pill ${meta.pill}`}>{meta.label}</span>
       </div>
@@ -117,12 +151,12 @@ function ApplicationCard({ app, onApprove, onSet, onNote, onDelete, onMembers }:
       {open && (
         <label className="mt-3 block">
           <span className="label">Дотоод тэмдэглэл (зөвхөн танд харагдана)</span>
-          <textarea value={app.note} onChange={(e) => onNote(e.target.value)} rows={2} placeholder="Ярилцлагын тэмдэглэл, санал…" className="input input-sm resize-y" />
+          <textarea value={app.note} maxLength={4000} onChange={(e) => onNote(e.target.value)} rows={2} placeholder="Ярилцлагын тэмдэглэл, санал…" className="input input-sm resize-y" />
         </label>
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {app.state === "pending" ? (
+        {!canDecide || app.state === "withdrawn" ? null : app.state === "pending" ? (
           <>
             <button type="button" onClick={onApprove} className="btn !py-2 !text-sm">Зөвшөөрөх</button>
             <button type="button" onClick={() => onSet("no")} className="btn-ghost !py-2 !text-sm">Татгалзах</button>
@@ -138,7 +172,7 @@ function ApplicationCard({ app, onApprove, onSet, onNote, onDelete, onMembers }:
           </>
         )}
         <button type="button" onClick={() => setOpen(!open)} className="link-btn ml-auto">{open ? "Хураах" : "Анкет харах"}</button>
-        <ConfirmButton onConfirm={onDelete} />
+        {canDecide && <ConfirmButton onConfirm={onDelete} />}
       </div>
     </article>
   );

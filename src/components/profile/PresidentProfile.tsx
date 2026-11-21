@@ -1,21 +1,14 @@
-"use client";
 import Link from "next/link";
 import ClubLogo from "@/components/ClubLogo";
 import Reveal from "@/components/Reveal";
-import { useClubState, useClubView, useManagedClubId } from "@/hooks/use-club";
-import { approve, attendees, meetingCounts, memberCount, parseLocal, setApplicationState, takenSeats } from "@/lib/club-ops";
-import { useClubStore } from "@/stores/club.store";
+import { attendees, meetingCounts, memberCount } from "@/lib/club-ops";
+import type { Club, ClubState } from "@/types/club";
 import { SectionTitle, StatTile } from "./ui";
 
-export default function PresidentProfile() {
-  const clubId = useManagedClubId();
-  const club = useClubView(clubId);
-  const s = useClubState(clubId);
-  const update = useClubStore((st) => st.update);
-  const now = new Date();
-  const upcoming = s.events
-    .filter((e) => parseLocal(e.date) >= now)
-    .sort((a, b) => parseLocal(a.date).getTime() - parseLocal(b.date).getTime());
+/** Summary of the club this person runs. Decisions are made in the club dashboard. */
+export default function PresidentProfile({ club, state: s }: { club: Club; state: ClubState }) {
+  const now = new Date().toISOString();
+  const upcoming = s.events.filter((e) => e.startsAt >= now).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const pending = s.applications.filter((a) => a.state === "pending");
   const active = s.members.filter((m) => m.status === "active").length;
   const people = attendees(s.members, false);
@@ -23,18 +16,17 @@ export default function PresidentProfile() {
   const avg = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-16 px-6 py-14 md:py-20">
-      {/* The club this person runs */}
+    <div className="mx-auto max-w-[1200px] space-y-16 px-6 pt-14 md:pt-20">
       <Reveal className="surface flex flex-col gap-6 p-6 md:flex-row md:items-center md:p-8">
         <ClubLogo club={club} size={72} />
         <div className="flex-1">
           <p className="eyebrow">МИНИЙ УДИРДАЖ БУЙ КЛУБ</p>
           <h2 className="mt-2 text-3xl font-black tracking-[-0.04em]">{club.name}</h2>
-          <p className="mt-2 max-w-[60ch] text-mute">{club.desc}</p>
+          {club.desc && <p className="mt-2 max-w-[60ch] text-mute">{club.desc}</p>}
         </div>
         <div className="flex flex-wrap gap-2 md:flex-col">
           <Link href="/club-admin" className="btn !py-2">Клубын самбар</Link>
-          <Link href={`/clubs/${club.id}`} className="btn-ghost !py-2">Нийтийн хуудас</Link>
+          <Link href={`/clubs/${club.slug}`} className="btn-ghost !py-2">Нийтийн хуудас</Link>
         </div>
       </Reveal>
 
@@ -47,21 +39,18 @@ export default function PresidentProfile() {
 
       <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
         <section>
-          <SectionTitle kicker="ЭЛСЭЛТ" title="Шинэ хүсэлтүүд." href="/club-admin#requests" linkLabel="Бүгдийг харах" />
+          <SectionTitle kicker="ЭЛСЭЛТ" title="Шинэ хүсэлтүүд." href="/club-admin#requests" linkLabel="Шийдвэрлэх" />
           <div className="space-y-3">
-            {pending.slice(0, 4).map((r) => (
-              <Reveal key={r.id} className="surface p-5">
-                <p className="font-semibold">{r.name}</p>
-                <p className="text-xs text-mute">{r.school}</p>
-                {r.answers.find((a) => a.core === "motivation") && (
-                  <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-mute">“{String(r.answers.find((a) => a.core === "motivation")?.value)}”</p>
-                )}
-                <div className="mt-4 flex gap-2">
-                  <button onClick={() => update(clubId, (st) => approve(st, r.id))} className="btn flex-1 !py-2 !text-sm">Зөвшөөрөх</button>
-                  <button onClick={() => update(clubId, (st) => setApplicationState(st, r.id, "no"))} className="btn-ghost flex-1 !py-2 !text-sm">Татгалзах</button>
-                </div>
-              </Reveal>
-            ))}
+            {pending.slice(0, 4).map((r) => {
+              const why = r.answers.find((a) => a.core === "motivation");
+              return (
+                <Reveal key={r.id} className="surface p-5">
+                  <p className="font-semibold">{r.name}</p>
+                  <p className="text-xs text-mute">{r.school}</p>
+                  {why && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-mute">“{String(why.value)}”</p>}
+                </Reveal>
+              );
+            })}
             {!pending.length && <p className="surface p-6 text-center text-sm text-mute">Шийдвэрлэх хүсэлт алга.</p>}
           </div>
         </section>
@@ -70,8 +59,7 @@ export default function PresidentProfile() {
           <SectionTitle kicker="КЛУБЫН ЭВЕНТҮҮД" title="Удахгүй." href="/club-admin#events" linkLabel="Эвент нэмэх" />
           <Reveal className="surface divide-y divide-line">
             {upcoming.map((e) => {
-              const taken = takenSeats(e, s.registrations[e.id]);
-              const pct = Math.min(100, Math.round((taken / e.seats) * 100));
+              const pct = Math.min(100, Math.round((e.taken / e.seats) * 100));
               return (
                 <Link key={e.id} href={`/events/${e.id}`} className="block p-5 transition-colors hover:bg-wash/60">
                   <div className="flex items-baseline justify-between gap-3">
@@ -82,7 +70,7 @@ export default function PresidentProfile() {
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-wash">
                       <div className="h-full rounded-full bg-[#2858d9]" style={{ width: `${pct}%` }} />
                     </div>
-                    <p className="w-20 text-right text-xs text-mute">{taken}/{e.seats}</p>
+                    <p className="w-20 text-right text-xs text-mute">{e.taken}/{e.seats}</p>
                   </div>
                 </Link>
               );

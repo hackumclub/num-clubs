@@ -1,9 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { categories } from "@/lib/data";
 
-export default function HeroSearch() {
+export default function HeroSearch({ categories }: { categories: string[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   return (

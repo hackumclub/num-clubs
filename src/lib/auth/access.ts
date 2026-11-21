@@ -147,3 +147,43 @@ export async function readAuthState() {
     return { user, access: null };
   }
 }
+
+/** Every permission key the user has in a club ("*" stands for all, for super admins). */
+export function clubPermissions(access: UserAccessT | null, clubId: string): string[] {
+  if (!access) return [];
+  if (access.systemRole === "super_admin") return ["*"];
+  return access.clubs.find((club) => club.clubId === clubId)?.permissions ?? [];
+}
+
+export type ActionContext = Awaited<ReturnType<typeof requireAuthContext>>;
+
+/**
+ * Like requireClubPermission, but for server actions: returns null instead of redirecting or
+ * throwing notFound, so the action can answer with a normal error message.
+ */
+export async function checkClubPermission(
+  clubId: string,
+  permission: PermissionT,
+): Promise<ActionContext | null> {
+  if (!z.string().uuid().safeParse(clubId).success) return null;
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return null;
+  let access: UserAccessT;
+  try {
+    access = await getUserAccess(supabase, user.id);
+  } catch {
+    return null;
+  }
+  const perms = clubPermissions(access, clubId);
+  if (!perms.includes("*") && !perms.includes(permission)) return null;
+  return { supabase, user, access };
+}
+
+/** Signed-in user for actions that only need an account (apply, register, review). */
+export async function getSignedInUser() {
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return null;
+  return { supabase, user };
+}

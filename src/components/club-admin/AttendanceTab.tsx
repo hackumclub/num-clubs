@@ -1,29 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useClubState } from "@/hooks/use-club";
-import {
-  attendees,
-  downloadCsv,
-  expectedAt,
-  fmtMeetingDate,
-  markMeta,
-  markOrder,
-  meetingCounts,
-  nowInput,
-  statusMeta,
-  uid,
-} from "@/lib/club-ops";
-import { useClubStore } from "@/stores/club.store";
+import { deleteMeetingAction, saveMeetingAction, setMarksAction } from "@/lib/actions/club-admin";
+import { attendees, downloadCsv, expectedAt, markMeta, markOrder, meetingCounts, newId, statusMeta } from "@/lib/club-ops";
+import { fmtMeetingDate, nowLocal } from "@/lib/dates";
 import type { ClubState, Mark, Meeting } from "@/types/club";
-import { ConfirmButton, Empty, Field, Panel, StatusPill } from "./ui";
+import { useClub } from "./store";
+import { ConfirmButton, Empty, Field, NoAccess, Panel, StatusPill } from "./ui";
 
-const kinds = ["Хурал", "Бэлтгэл", "Сургалт", "Арга хэмжээ", "Бусад"];
 type Show = "all" | "none" | Mark;
 
-export default function AttendanceTab({ clubId }: { clubId: string }) {
-  const s = useClubState(clubId);
-  const update = useClubStore((st) => st.update);
+export default function AttendanceTab() {
+  const { s, clubId, slug, can, mutate, autosave } = useClub();
+  const kinds = s.settings.meetingKinds;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [withInactive, setWithInactive] = useState(false);
@@ -33,32 +22,51 @@ export default function AttendanceTab({ clubId }: { clubId: string }) {
   const meeting = s.meetings.find((m) => m.id === selectedId) ?? s.meetings[0];
   const people = useMemo(() => attendees(s.members, withInactive), [s.members, withInactive]);
 
-  const edit = (fn: (st: ClubState) => ClubState) => update(clubId, fn);
-  const editMeeting = (id: string, fn: (m: Meeting) => Meeting) =>
-    edit((st) => ({ ...st, meetings: st.meetings.map((m) => (m.id === id ? fn(m) : m)) }));
-  const setMark = (memberId: string, mark: Mark | null) =>
-    meeting &&
-    editMeeting(meeting.id, (m) => {
-      const marks = { ...m.marks };
-      if (mark) marks[memberId] = mark;
-      else delete marks[memberId];
-      return { ...m, marks };
+  const sortMeetings = (ms: Meeting[]) => [...ms].sort((a, b) => b.date.localeCompare(a.date));
+  const editMeeting = (id: string, fn: (m: Meeting) => Meeting) => (st: ClubState) => ({
+    ...st,
+    meetings: sortMeetings(st.meetings.map((m) => (m.id === id ? fn(m) : m))),
+  });
+  /** Marks are saved at once (they are clicks, not typing). */
+  const sendMarks = (changes: Record<string, Mark | null>) => {
+    if (!meeting) return;
+    const id = meeting.id;
+    void mutate(
+      editMeeting(id, (m) => {
+        const marks = { ...m.marks };
+        for (const [memberId, mark] of Object.entries(changes)) {
+          if (mark) marks[memberId] = mark;
+          else delete marks[memberId];
+        }
+        return { ...m, marks };
+      }),
+      () => setMarksAction(clubId, id, changes),
+    );
+  };
+  const setMark = (memberId: string, mark: Mark | null) => sendMarks({ [memberId]: mark });
+  const markMany = (ids: string[], mark: Mark) => sendMarks(Object.fromEntries(ids.map((id) => [id, mark])));
+  /** Title, kind, date, place: saved after a pause in typing. */
+  const editMeta = (id: string, patch: Partial<Meeting>) =>
+    autosave(`meeting:${id}`, editMeeting(id, (m) => ({ ...m, ...patch })), (st) => {
+      const m = st.meetings.find((x) => x.id === id);
+      return m ? saveMeetingAction(clubId, { id: m.id, title: m.title, kind: m.kind, date: m.date, place: m.place }) : Promise.resolve({ ok: true });
     });
-  const markMany = (ids: string[], mark: Mark) =>
-    meeting && editMeeting(meeting.id, (m) => ({ ...m, marks: { ...m.marks, ...Object.fromEntries(ids.map((id) => [id, mark])) } }));
 
-  function create(data: Omit<Meeting, "id" | "marks">) {
+  if (!can("members.manage")) return <NoAccess what="Ирц" />;
+
+  async function create(data: Omit<Meeting, "id" | "marks">) {
     // Members on leave are excused automatically.
     const marks: Record<string, Mark> = Object.fromEntries(s.members.filter((m) => m.status === "leave").map((m) => [m.id, "excused" as Mark]));
-    const mt: Meeting = { ...data, id: uid("mt"), marks };
-    edit((st) => ({ ...st, meetings: [mt, ...st.meetings].sort((a, b) => b.date.localeCompare(a.date)) }));
+    const mt: Meeting = { ...data, id: newId(), marks };
     setSelectedId(mt.id);
     setCreating(false);
+    const res = await mutate((st) => ({ ...st, meetings: sortMeetings([mt, ...st.meetings]) }), () => saveMeetingAction(clubId, mt, true));
+    if (res.ok && Object.keys(marks).length) await mutate(null, () => setMarksAction(clubId, mt.id, marks));
   }
 
   function exportAll() {
     const ms = [...s.meetings].reverse();
-    downloadCsv(`irts-${clubId}.csv`, [
+    downloadCsv(`irts-${slug}.csv`, [
       ["Нэр", "Үүрэг", "Төлөв", ...ms.map((m) => `${m.title} (${m.date.replace("T", " ")})`)],
       ...attendees(s.members, true).map((p) => [p.name, p.role, statusMeta[p.status].label, ...ms.map((m) => (m.marks[p.id] ? markMeta[m.marks[p.id]].label : ""))]),
     ]);
@@ -68,7 +76,7 @@ export default function AttendanceTab({ clubId }: { clubId: string }) {
     <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
       <aside className="space-y-3">
         {creating ? (
-          <NewMeeting onCreate={create} onCancel={() => setCreating(false)} />
+          <NewMeeting kinds={kinds} onCreate={(m) => void create(m)} onCancel={() => setCreating(false)} />
         ) : (
           <button type="button" onClick={() => setCreating(true)} className="btn w-full !py-2.5">＋ Шинэ хурал / ирц</button>
         )}
@@ -114,8 +122,13 @@ export default function AttendanceTab({ clubId }: { clubId: string }) {
           setShow={setShow}
           withInactive={withInactive}
           setWithInactive={setWithInactive}
-          onEdit={(patch) => editMeeting(meeting.id, (m) => ({ ...m, ...patch }))}
-          onDelete={() => { edit((st) => ({ ...st, meetings: st.meetings.filter((m) => m.id !== meeting.id) })); setSelectedId(null); }}
+          kinds={kinds}
+          onEdit={(patch) => editMeta(meeting.id, patch)}
+          onDelete={() => {
+            const id = meeting.id;
+            void mutate((st) => ({ ...st, meetings: st.meetings.filter((m) => m.id !== id) }), () => deleteMeetingAction(clubId, id));
+            setSelectedId(null);
+          }}
           setMark={setMark}
           markMany={markMany}
         />
@@ -126,17 +139,17 @@ export default function AttendanceTab({ clubId }: { clubId: string }) {
   );
 }
 
-function NewMeeting({ onCreate, onCancel }: { onCreate: (m: Omit<Meeting, "id" | "marks">) => void; onCancel: () => void }) {
-  const [f, setF] = useState({ title: "Долоо хоногийн хурал", kind: kinds[0], date: nowInput(), place: "Клубын өрөө" });
+function NewMeeting({ kinds, onCreate, onCancel }: { kinds: string[]; onCreate: (m: Omit<Meeting, "id" | "marks">) => void; onCancel: () => void }) {
+  const [f, setF] = useState({ title: "Долоо хоногийн хурал", kind: kinds[0] ?? "Хурал", date: nowLocal(), place: "Клубын өрөө" });
   return (
     <form onSubmit={(e) => { e.preventDefault(); onCreate(f); }} className="surface space-y-3 p-4">
       <p className="font-semibold">Шинэ хурал</p>
-      <Field label="Нэр"><input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className="input input-sm" /></Field>
+      <Field label="Нэр"><input required maxLength={160} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className="input input-sm" /></Field>
       <Field label="Төрөл">
         <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="input input-sm">{kinds.map((k) => <option key={k}>{k}</option>)}</select>
       </Field>
       <Field label="Огноо, цаг"><input required type="datetime-local" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className="input input-sm" /></Field>
-      <Field label="Байршил"><input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} className="input input-sm" /></Field>
+      <Field label="Байршил"><input maxLength={160} value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} className="input input-sm" /></Field>
       <div className="flex gap-2">
         <button className="btn flex-1 !py-2 !text-sm">Үүсгэх</button>
         <button type="button" onClick={onCancel} className="btn-ghost !py-2 !text-sm">Болих</button>
@@ -145,7 +158,8 @@ function NewMeeting({ onCreate, onCancel }: { onCreate: (m: Omit<Meeting, "id" |
   );
 }
 
-function MeetingSheet({ meeting, people, q, setQ, show, setShow, withInactive, setWithInactive, onEdit, onDelete, setMark, markMany }: {
+function MeetingSheet({ meeting, kinds, people, q, setQ, show, setShow, withInactive, setWithInactive, onEdit, onDelete, setMark, markMany }: {
+  kinds: string[];
   meeting: Meeting;
   people: ReturnType<typeof attendees>;
   q: string; setQ: (v: string) => void;
@@ -176,7 +190,7 @@ function MeetingSheet({ meeting, people, q, setQ, show, setShow, withInactive, s
     <div className="min-w-0 space-y-4">
       <Panel>
         <div className="grid gap-3 md:grid-cols-[2fr_1fr_1.4fr_1.4fr]">
-          <Field label="Хурлын нэр"><input value={meeting.title} onChange={(e) => onEdit({ title: e.target.value })} className="input input-sm" /></Field>
+          <Field label="Хурлын нэр"><input value={meeting.title} maxLength={160} onChange={(e) => onEdit({ title: e.target.value })} className="input input-sm" /></Field>
           <Field label="Төрөл">
             <select value={meeting.kind} onChange={(e) => onEdit({ kind: e.target.value })} className="input input-sm">
               {!kinds.includes(meeting.kind) && <option>{meeting.kind}</option>}
@@ -184,7 +198,7 @@ function MeetingSheet({ meeting, people, q, setQ, show, setShow, withInactive, s
             </select>
           </Field>
           <Field label="Огноо, цаг"><input type="datetime-local" value={meeting.date} onChange={(e) => e.target.value && onEdit({ date: e.target.value })} className="input input-sm" /></Field>
-          <Field label="Байршил"><input value={meeting.place} onChange={(e) => onEdit({ place: e.target.value })} className="input input-sm" /></Field>
+          <Field label="Байршил"><input value={meeting.place} maxLength={160} onChange={(e) => onEdit({ place: e.target.value })} className="input input-sm" /></Field>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <div className="mr-3">

@@ -97,7 +97,7 @@ export function useLogout() {
   };
 }
 
-export function useSignup() {
+export function useSignup(next?: string) {
   const router = useRouter();
   const setAuthState = useAuthStore((state) => state.setAuthState);
   const inFlight = useRef(false);
@@ -117,7 +117,7 @@ export function useSignup() {
         setError(result.error);
       } else if (result.status === "signed_in") {
         setAuthState(result.user, result.access);
-        router.replace("/profile");
+        router.replace(next ?? "/profile");
         router.refresh();
       } else {
         setMessage(result.message);

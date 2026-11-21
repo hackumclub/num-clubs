@@ -2,27 +2,29 @@
 
 import { useEffect, useRef, useState } from "react";
 import RecruitFormView, { visibleQuestions } from "@/components/RecruitFormView";
-import { useClubState } from "@/hooks/use-club";
-import { choiceTypes, questionBank, typeLabel } from "@/lib/club-seed";
-import { uid } from "@/lib/club-ops";
-import { useClubStore } from "@/stores/club.store";
+import { saveFormAction } from "@/lib/actions/club-admin";
+import { choiceTypes, defaultForm, FORM_LIMITS, questionBank, typeLabel } from "@/lib/club-defaults";
+import { newId } from "@/lib/club-ops";
 import type { FormQuestion, QuestionType, RecruitForm } from "@/types/club";
-import { ConfirmButton, Field, LinesEditor, Panel, SavedNote, Switch } from "./ui";
+import { SaveStatus, useClub } from "./store";
+import { ConfirmButton, Field, LinesEditor, NoAccess, Panel, Switch } from "./ui";
 
 const typeIcon: Record<QuestionType, string> = {
   short: "Aa", long: "¶", radio: "◉", checkbox: "✓", select: "▾", number: "#", date: "31", url: "↗", email: "@", phone: "Tel",
 };
 const addOrder: QuestionType[] = ["short", "long", "radio", "checkbox", "select", "number", "date", "url", "email", "phone"];
 
-export default function FormBuilderTab({ clubId }: { clubId: string }) {
-  const { form } = useClubState(clubId);
-  const update = useClubStore((s) => s.update);
-  const reset = useClubStore((s) => s.reset);
+export default function FormBuilderTab() {
+  const { s, clubId, slug, lookups, can, autosave } = useClub();
+  const form = s.form;
   const [showPreview, setShowPreview] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  // Every change goes through the latest stored form, so fast typing never loses edits.
-  const edit = (fn: (f: RecruitForm) => RecruitForm) => update(clubId, (s) => ({ ...s, form: fn(s.form) }));
+  // Every change goes through the latest local form, so fast typing never loses edits; the whole
+  // form is saved to Supabase after a short pause.
+  const edit = (fn: (f: RecruitForm) => RecruitForm) =>
+    autosave("form", (st) => ({ ...st, form: fn(st.form) }), (st) => saveFormAction(clubId, st.form));
   const setForm = (patch: Partial<RecruitForm>) => edit((f) => ({ ...f, ...patch }));
   const setQ = (id: string, patch: Partial<FormQuestion>) =>
     edit((f) => ({ ...f, questions: f.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) }));
@@ -47,7 +49,7 @@ export default function FormBuilderTab({ clubId }: { clubId: string }) {
   };
   const add = (type: QuestionType, preset?: Partial<FormQuestion>) =>
     insert({
-      id: uid("q"),
+      id: newId(),
       type,
       label: "",
       required: false,
@@ -57,14 +59,24 @@ export default function FormBuilderTab({ clubId }: { clubId: string }) {
 
   const visible = visibleQuestions(form);
   const used = new Set(form.questions.map((q) => q.label.trim()));
+  const tooMany = form.questions.length >= FORM_LIMITS.questions;
+  const pending = s.applications.filter((a) => a.state === "pending").length;
+
+  if (!can("forms.manage")) return <NoAccess what="Элсэлтийн анкет" />;
+
+  async function copyLink() {
+    await navigator.clipboard?.writeText(`${window.location.origin}/clubs/${slug}/apply`).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
       <div className="min-w-0 space-y-6">
         <Panel
           title="Анкетын тохиргоо"
-          desc={`${visible.length} асуулт харагдана · ${visible.filter((q) => q.required).length} нь заавал`}
-          actions={<SavedNote />}
+          desc={`${visible.length} асуулт харагдана · ${visible.filter((q) => q.required).length} нь заавал · ${s.applications.length} анкет ирсэн${pending ? ` (${pending} шийдвэрлээгүй)` : ""}`}
+          actions={<SaveStatus />}
         >
           <div className="mb-5 flex items-center justify-between gap-4 rounded-xl bg-wash p-4">
             <div>
@@ -75,18 +87,25 @@ export default function FormBuilderTab({ clubId }: { clubId: string }) {
             </div>
             <Switch checked={form.open} onChange={(open) => setForm({ open })} label="Элсэлт нээлттэй эсэх" />
           </div>
+          {form.open && (
+            <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-line p-3 text-sm">
+              <span className="text-mute">Анкетын холбоос:</span>
+              <a href={`/clubs/${slug}/apply`} target="_blank" className="min-w-0 truncate font-semibold underline-offset-4 hover:underline">/clubs/{slug}/apply ↗</a>
+              <button type="button" onClick={() => void copyLink()} className="link-btn ml-auto">{copied ? "✓ Хуулсан" : "Холбоос хуулах"}</button>
+            </div>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Анкетын гарчиг" className="md:col-span-2">
-              <input value={form.title} onChange={(e) => setForm({ title: e.target.value })} className="input" />
+              <input value={form.title} maxLength={200} onChange={(e) => setForm({ title: e.target.value })} className="input" />
             </Field>
             <Field label="Танилцуулга" hint="Анкетын дээд хэсэгт харагдана" className="md:col-span-2">
-              <textarea value={form.intro} onChange={(e) => setForm({ intro: e.target.value })} rows={2} className="input resize-y" />
+              <textarea value={form.intro} maxLength={2000} onChange={(e) => setForm({ intro: e.target.value })} rows={2} className="input resize-y" />
             </Field>
             <Field label="Эцсийн хугацаа" hint="Хоосон бол хугацаагүй">
               <input type="date" value={form.deadline} onChange={(e) => setForm({ deadline: e.target.value })} className="input" />
             </Field>
             <Field label="Илгээсний дараах мессеж">
-              <input value={form.successMessage} onChange={(e) => setForm({ successMessage: e.target.value })} className="input" />
+              <input value={form.successMessage} maxLength={500} onChange={(e) => setForm({ successMessage: e.target.value })} className="input" />
             </Field>
           </div>
         </Panel>
@@ -97,7 +116,7 @@ export default function FormBuilderTab({ clubId }: { clubId: string }) {
             <button type="button" onClick={() => setShowPreview((v) => !v)} className="link-btn font-semibold xl:hidden">
               {showPreview ? "Засварлах руу буцах" : "Урьдчилан харах"}
             </button>
-            <ConfirmButton onConfirm={() => reset(clubId, "form")} confirmLabel="Бүх өөрчлөлт устна. Дахин дарна уу">
+            <ConfirmButton onConfirm={() => edit((f) => ({ ...defaultForm(s.profile.name, lookups.schools), open: f.open }))} confirmLabel="Бүх өөрчлөлт устна. Дахин дарна уу">
               Анхны анкет руу буцаах
             </ConfirmButton>
           </div>
@@ -120,15 +139,15 @@ export default function FormBuilderTab({ clubId }: { clubId: string }) {
                   onChange={(patch) => setQ(q.id, patch)}
                   onMove={(by) => move(q.id, by)}
                   onRemove={() => remove(q.id)}
-                  onDuplicate={() => insert({ ...q, id: uid("q"), core: undefined, hidden: false, label: `${q.label} (хуулбар)` }, q.id)}
+                  onDuplicate={() => !tooMany && insert({ ...q, id: newId(), core: undefined, hidden: false, label: `${q.label} (хуулбар)`.slice(0, FORM_LIMITS.label) }, q.id)}
                 />
               ))}
             </ol>
 
-            <Panel title="＋ Асуулт нэмэх" desc="Хариултын төрлөө сонгоод асуултаа бичнэ үү.">
+            <Panel title="＋ Асуулт нэмэх" desc={tooMany ? `Нэг анкетад ${FORM_LIMITS.questions}-аас олон асуулт оруулах боломжгүй.` : "Хариултын төрлөө сонгоод асуултаа бичнэ үү."}>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {addOrder.map((t) => (
-                  <button key={t} type="button" onClick={() => add(t)} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-left text-sm transition-colors hover:border-ink">
+                  <button key={t} type="button" disabled={tooMany} onClick={() => add(t)} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-left text-sm transition-colors hover:border-ink">
                     <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-wash text-xs font-bold">{typeIcon[t]}</span>
                     {typeLabel[t]}
                   </button>
@@ -142,7 +161,7 @@ export default function FormBuilderTab({ clubId }: { clubId: string }) {
                     <button
                       key={b.label}
                       type="button"
-                      disabled={added}
+                      disabled={added || tooMany}
                       onClick={() => add(b.type, { label: b.label, options: b.options ? [...b.options] : undefined, help: b.help })}
                       className="rounded-full border border-line px-3 py-1.5 text-sm transition-colors hover:border-ink disabled:cursor-default disabled:opacity-45 disabled:hover:border-line"
                     >
@@ -170,6 +189,7 @@ function Preview({ form }: { form: RecruitForm }) {
   return (
     <div className="form-page !min-h-0 rounded-2xl !px-4 !py-6">
       <p className="mb-4 text-center text-xl font-black tracking-tight">{form.title}</p>
+      {/* blank questions are skipped on the public form too */}
       {!form.open && <p className="mb-4 rounded-xl bg-white p-3 text-center text-sm text-mute">Элсэлт хаалттай үед энэ анкет нийтэд харагдахгүй.</p>}
       {/* Remount when questions change so stale answers don't stick to the wrong question. */}
       <RecruitFormView key={form.questions.map((q) => q.id + q.type).join()} form={form} preview />
@@ -195,7 +215,7 @@ function QuestionCard({ q, n, first, last, autoFocus, onFocused, onChange, onMov
   const locked = q.core === "name"; // the applicant's name is always asked
 
   return (
-    <li className={`surface p-4 transition-opacity md:p-5 ${q.hidden ? "opacity-55" : ""}`}>
+    <li className={`surface p-4 transition-opacity md:p-5 ${q.hidden ? "border border-dashed border-line !bg-transparent" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="grid size-7 place-items-center rounded-full bg-wash text-xs font-bold">{n}</span>
         {q.core && <span className="pill pill-info" title="Үндсэн асуулт: устгах боломжгүй, нууж болно">Үндсэн</span>}
@@ -223,6 +243,7 @@ function QuestionCard({ q, n, first, last, autoFocus, onFocused, onChange, onMov
 
       <input
         ref={ref}
+        maxLength={FORM_LIMITS.label}
         value={q.label}
         onChange={(e) => onChange({ label: e.target.value })}
         placeholder="Асуултаа бичнэ үү"
@@ -230,6 +251,7 @@ function QuestionCard({ q, n, first, last, autoFocus, onFocused, onChange, onMov
         className="mt-3 w-full border-b border-line bg-transparent py-2 text-base font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-mute focus:border-ink focus-visible:outline-none"
       />
       <input
+        maxLength={FORM_LIMITS.help}
         value={q.help ?? ""}
         onChange={(e) => onChange({ help: e.target.value })}
         placeholder="Тайлбар, жишээ (заавал биш)"
