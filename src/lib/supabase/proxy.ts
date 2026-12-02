@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const response = new NextResponse();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -13,16 +13,16 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
 
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });
-
-          response = NextResponse.next({ request });
-
           cookiesToSet.forEach(({ name, value, options }) => {
             response.cookies.set(name, value, options);
           });
+          for (const [name, value] of Object.entries(headers)) {
+            response.headers.set(name, value);
+          }
         },
       },
     },
@@ -30,5 +30,11 @@ export async function updateSession(request: NextRequest) {
 
   await supabase.auth.getClaims();
 
-  return response;
+  const next = NextResponse.next({ request });
+
+  response.headers.forEach((value, name) => {
+    if (name !== "set-cookie") next.headers.set(name, value);
+  });
+  for (const cookie of response.cookies.getAll()) next.cookies.set(cookie);
+  return next;
 }

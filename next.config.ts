@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 const nextConfig: NextConfig = {
   // Next.js blocks dev-server scripts for any host other than "localhost". Allow the other ways people
@@ -21,4 +22,33 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!url || !URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
+      throw new Error("Set NEXT_PUBLIC_SUPABASE_URL to the Supabase project URL before building.");
+    }
+  }
+
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if ((phase === PHASE_PRODUCTION_BUILD || key) && !isPublicKey(key)) {
+    throw new Error("Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to a publishable key or NEXT_PUBLIC_SUPABASE_ANON_KEY to a legacy anon key.");
+  }
+
+  return {
+    ...nextConfig,
+    env: key ? { NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key } : {},
+  };
+}
+
+function isPublicKey(key: string | undefined): boolean {
+  if (!key) return false;
+  if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return true;
+  const parts = key.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    return JSON.parse(Buffer.from(parts[1], "base64url").toString()).role === "anon";
+  } catch {
+    return false;
+  }
+}

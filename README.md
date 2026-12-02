@@ -49,6 +49,8 @@ npm run start
 Copy `.env.example` to `.env` (or `.env.local`) and fill in your project URL and publishable key.
 Before the first run, apply the database migration — see [`supabase/README.md`](supabase/README.md).
 
+For Vercel, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the project's Production or Preview environment before deploying. A legacy anon key in `NEXT_PUBLIC_SUPABASE_ANON_KEY` also works. Use only public keys in these fields. Set `NEXT_PUBLIC_SITE_URL` to the public HTTPS origin for sign-up confirmation links. Redeploy after changing these values because Next.js embeds public variables at build time.
+
 ## Project structure
 
 ```

@@ -145,3 +145,28 @@ test('sign-in still rejects club mode without permission and accepts assigned cl
   access = { systemRole: 'student', clubs: [{ clubId: 'club', role: 'editor', permissions: ['club.access'] }] };
   assert.equal((await loginAction({ email: valid.email, password: valid.password, role: 'club_admin' })).success, true);
 });
+
+test('session refresh keeps cache protection across multiple cookie writes', async () => {
+  const { NextRequest } = require('next/server');
+  const { updateSession } = load('src/lib/supabase/proxy.ts', {
+    '@supabase/ssr': {
+      createServerClient: (_url, _key, { cookies }) => ({
+        auth: {
+          async getClaims() {
+            cookies.setAll([{ name: 'session', value: 'fresh', options: { httpOnly: true } }], {
+              'Cache-Control': 'private, no-store', Expires: '0', Pragma: 'no-cache',
+            });
+            cookies.setAll([{ name: 'other', value: 'updated', options: {} }], {});
+          },
+        },
+      }),
+    },
+  });
+  const response = await updateSession(new NextRequest('https://example.test/'));
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.equal(response.headers.get('expires'), '0');
+  assert.equal(response.headers.get('pragma'), 'no-cache');
+  assert.equal(response.cookies.get('session').httpOnly, true);
+  assert.equal(response.cookies.get('other').value, 'updated');
+  assert.match(response.headers.get('x-middleware-request-cookie'), /session=fresh/);
+});
