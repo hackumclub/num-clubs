@@ -22,6 +22,7 @@ const mn = {
     events: "Эвентүүд",
     adminDash: "Админ самбар",
     clubDash: "Клубын самбар",
+    
     signIn: "Нэвтрэх",
     signUp: "Бүртгүүлэх",
     signOut: "Гарах",
