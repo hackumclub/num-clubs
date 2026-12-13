@@ -101,7 +101,7 @@ export default function AttendanceTab() {
                   </div>
                   <p className="mt-1 text-xs text-mute">{m.kind} · {fmtMeetingDate(m.date)}</p>
                   <div className="mt-2 h-1 overflow-hidden rounded-full bg-wash">
-                    <div className="h-full rounded-full bg-[#22a03b]" style={{ width: `${rate ?? 0}%` }} />
+                    <div className="h-full rounded-full bg-leaf" style={{ width: `${rate ?? 0}%` }} />
                   </div>
                   {counts.none > 0 && <p className="mt-1.5 text-xs text-[#a86b00]">{counts.none} хүн тэмдэглээгүй</p>}
                 </button>
@@ -226,7 +226,7 @@ function MeetingSheet({ meeting, kinds, people, q, setQ, show, setShow, withInac
           ))}
         </div>
         <label className="flex items-center gap-2 text-sm text-mute">
-          <input type="checkbox" checked={withInactive} onChange={(e) => setWithInactive(e.target.checked)} className="accent-[#2c2c2c]" />
+          <input type="checkbox" checked={withInactive} onChange={(e) => setWithInactive(e.target.checked)} className="accent-[#0a0a0a]" />
           Идэвхгүй гишүүдийг оруулах
         </label>
         <div className="ml-auto flex flex-wrap gap-2">

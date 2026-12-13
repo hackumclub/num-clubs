@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/auth/access";
 import { isClubLogoPath } from "@/lib/storage/paths";
 import {
   APPLICATION_COLUMNS,
@@ -124,7 +125,8 @@ export const getEvent = cache(async (id: string): Promise<EventWithClub | null> 
   return withClub([toEvent(data as EventRow)], clubRefs(clubs))[0] ?? null;
 });
 
-export const getPublicClub = cache(async (slug: string): Promise<PublicClub | null> => {
+/** The published club row for a slug (first step of getPublicClub; shared per request). */
+const getClubRow = cache(async (slug: string): Promise<ClubRow | null> => {
   const supabase = await createClient();
   const { data: row, error } = await supabase
     .from("clubs")
@@ -133,11 +135,19 @@ export const getPublicClub = cache(async (slug: string): Promise<PublicClub | nu
     .eq("is_published", true)
     .maybeSingle();
   if (error) throw fail("клуб", error);
-  if (!row) return null;
-  const club = row as ClubRow;
+  return (row as ClubRow | null) ?? null;
+});
 
-  const [{ data: user }, form, posts, events, reviews, lookups] = await Promise.all([
-    supabase.auth.getUser(),
+/** Just the id of a published club, as soon as it is known (lets per-user lookups start before the rest loads). */
+export const getClubId = async (slug: string) => (await getClubRow(slug))?.id ?? null;
+
+export const getPublicClub = cache(async (slug: string): Promise<PublicClub | null> => {
+  const club = await getClubRow(slug);
+  if (!club) return null;
+  const supabase = await createClient();
+
+  const [{ user }, form, posts, events, reviews, lookups] = await Promise.all([
+    getAuthUser(),
     supabase.from("recruit_forms").select(FORM_COLUMNS).eq("club_id", club.id).maybeSingle(),
     supabase.from("club_posts").select(POST_COLUMNS).eq("club_id", club.id).order("created_at", { ascending: false }).limit(20),
     supabase.from("events").select(EVENT_COLUMNS).eq("club_id", club.id).eq("status", "published").not("starts_at", "is", null).order("starts_at"),
@@ -163,7 +173,7 @@ export const getPublicClub = cache(async (slug: string): Promise<PublicClub | nu
     form: toForm(form.data as FormRow | null, profile.name, lookups.schools),
     posts: sortPosts((posts.data as PostRow[]).map(toPost)),
     events: (events.data as EventRow[]).map(toEvent),
-    reviews: (reviews.data as ReviewRow[]).map((r) => toReview(r, user.user?.id)),
+    reviews: (reviews.data as ReviewRow[]).map((r) => toReview(r, user?.id)),
   };
 });
 
@@ -245,27 +255,28 @@ export async function getMyClubs(): Promise<(Club & { memberStatus: string; memb
 }
 
 export async function getMyRegistrations(): Promise<EventWithClub[]> {
-  const supabase = await createClient();
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) return [];
-  const { data, error } = await supabase.from("event_registrations").select("event_id").eq("user_id", user.user.id);
+  const { supabase, user } = await getAuthUser();
+  if (!user) return [];
+  // Both at once: the event list doesn't depend on which events the user registered for.
+  const [{ data, error }, events] = await Promise.all([
+    supabase.from("event_registrations").select("event_id").eq("user_id", user.id),
+    listEvents(),
+  ]);
   if (error) throw fail("миний бүртгэл", error);
   const ids = new Set(data.map((r) => r.event_id as string));
-  if (!ids.size) return [];
-  const events = await listEvents();
   return events.filter((e) => ids.has(e.id));
 }
 
 /** Has the signed-in user registered for this event? */
 export async function isRegistered(eventId: string): Promise<boolean> {
-  const supabase = await createClient();
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) return false;
+  if (!isUuid(eventId)) return false;
+  const { supabase, user } = await getAuthUser();
+  if (!user) return false;
   const { count } = await supabase
     .from("event_registrations")
     .select("id", { count: "exact", head: true })
     .eq("event_id", eventId)
-    .eq("user_id", user.user.id);
+    .eq("user_id", user.id);
   return (count ?? 0) > 0;
 }
 

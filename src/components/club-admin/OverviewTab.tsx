@@ -104,7 +104,7 @@ export default function OverviewTab({ go }: { go: (tab: string) => void }) {
                     </div>
                     <div className="mt-1.5 flex items-center gap-3">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-wash">
-                        <div className="h-full rounded-full bg-[#22a03b]" style={{ width: `${rate ?? 0}%` }} />
+                        <div className="h-full rounded-full bg-leaf" style={{ width: `${rate ?? 0}%` }} />
                       </div>
                       <span className="w-40 shrink-0 text-right text-xs text-mute">{fmtMeetingDate(m.date).split(" · ")[0]} · {counts.present + counts.late} ирсэн</span>
                     </div>

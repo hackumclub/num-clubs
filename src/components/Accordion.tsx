@@ -6,7 +6,7 @@ export default function Accordion({ items }: { items: { title: string; body: str
   return (
     <div className="flex w-full flex-col gap-2">
       {items.map((it, i) => (
-        <div key={it.title} className="rounded-lg border border-line bg-white px-4 py-3 shadow-sm">
+        <div key={it.title} className="rounded-[18px] border border-line bg-white px-4 py-3 shadow-card">
           <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex w-full items-center gap-2 text-left font-semibold">
             <span className="flex-1">{it.title}</span>
             {/* eslint-disable-next-line @next/next/no-img-element */}

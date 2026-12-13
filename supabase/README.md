@@ -9,6 +9,8 @@ Everything the site shows and every dashboard edit lives here. Nothing is stored
    again safely (it only creates what is missing; nothing is dropped).
 3. Optional: run `seed/old-static-content.sql` to copy the old hardcoded descriptions into the
    `hackum-club` and `chess-num-club` rows.
+   Run `seed/hackum-website.sql` to give `hackum-club` its website link
+   (https://hackum-landing-chi.vercel.app/mn).
 4. In **Table Editor → clubs**, check every club has `name`, `category`, `school` and a `slug`
    (the URL is `/clubs/<slug>`). New clubs can be created from `/admin`.
 

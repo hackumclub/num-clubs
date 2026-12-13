@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { z } from "zod";
 import { redirect, notFound } from "next/navigation";
 
@@ -25,7 +26,9 @@ export async function getUserAccess(
   supabase: ServerSupabase,
   userId: string,
 ): Promise<UserAccessT> {
-  const [roleResult, membershipsResult] = await Promise.all([
+  // All three in one round trip. The role → permission table is tiny, so it is read whole and filtered below
+  // instead of waiting for the memberships to know which roles to ask for.
+  const [roleResult, membershipsResult, permissionsResult] = await Promise.all([
     supabase
       .from("user_roles")
       .select("role")
@@ -33,6 +36,8 @@ export async function getUserAccess(
       .maybeSingle(),
 
     supabase.from("club_members").select("club_id, role").eq("user_id", userId),
+
+    supabase.from("club_role_permissions").select("role, permission_key"),
   ]);
 
   if (roleResult.error || membershipsResult.error) {
@@ -56,18 +61,16 @@ export async function getUserAccess(
     };
   }
 
-  const roles = [...new Set(memberships.map((membership) => membership.role))];
+  const roles = new Set(memberships.map((membership) => membership.role));
 
-  const { data, error } = await supabase
-    .from("club_role_permissions")
-    .select("role, permission_key")
-    .in("role", roles);
-
-  if (error) {
+  if (permissionsResult.error) {
     throw new Error("PERMISSION_QUERY_FAILED");
   }
 
-  const rolePermissions = z.array(rolePermissionSchema).parse(data ?? []);
+  const rolePermissions = z
+    .array(rolePermissionSchema)
+    .parse(permissionsResult.data ?? [])
+    .filter((item) => roles.has(item.role));
 
   return {
     systemRole,
@@ -135,10 +138,49 @@ export async function requireClubPermission(
 }
 
 // Read the authenticated identity and database roles without trusting browser state.
-export async function readAuthState() {
-  const supabase = await createClient();
+/**
+ * The signed-in user for this request, asked of Supabase once. React's cache() shares the answer between the root
+ * layout, the page and the data helpers rendered for the same request (each used to ask again, one after another).
+ * Outside a server render (server actions) cache() simply calls through.
+ */
+export const getAuthUser = cache(async () => {
+  const supabase = await authClient();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return { user: null, access: null };
+  return { supabase, user: error ? null : user };
+});
+
+/** One server Supabase client per request, so the session is read (and, if needed, refreshed) by a single client. */
+const authClient = cache(() => createClient());
+
+/**
+ * The user id written in the session cookie, read locally (no network). NOT trusted on its own: it only lets the
+ * role lookup start while Supabase verifies the user; readAuthState keeps that lookup only if the verified id matches.
+ */
+async function claimedUserId(): Promise<string | null> {
+  const { data } = await (await authClient()).auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return null;
+  try {
+    const sub = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()).sub;
+    return typeof sub === "string" ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Identity + database roles, once per request (the root layout and /profile both read it). */
+export const readAuthState = cache(async () => {
+  const supabase = await authClient();
+  // Start the role lookup in parallel with verifying the user (it used to wait for it). Queries run with the user's
+  // own token, so Row Level Security still applies; the result is used only if the verified id is the same.
+  const claimed = await claimedUserId();
+  const early = claimed
+    ? getUserAccess(supabase, claimed).then((access) => ({ access }), () => ({ access: null }))
+    : null;
+
+  const { user } = await getAuthUser();
+  if (!user) return { user: null, access: null };
+  if (early && claimed === user.id) return { user, ...(await early) };
   try {
     const access = await getUserAccess(supabase, user.id);
     return { user, access };
@@ -146,7 +188,7 @@ export async function readAuthState() {
     // Preserve the authenticated identity but never render privileged UI on failure.
     return { user, access: null };
   }
-}
+});
 
 /** Every permission key the user has in a club ("*" stands for all, for super admins). */
 export function clubPermissions(access: UserAccessT | null, clubId: string): string[] {
@@ -182,8 +224,6 @@ export async function checkClubPermission(
 
 /** Signed-in user for actions that only need an account (apply, register, review). */
 export async function getSignedInUser() {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return null;
-  return { supabase, user };
+  const { supabase, user } = await getAuthUser();
+  return user ? { supabase, user } : null;
 }

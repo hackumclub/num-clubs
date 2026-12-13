@@ -1,7 +1,7 @@
 // Database rows <-> UI types. The only file that knows column names besides the SQL and actions.
 // Note the live names: clubs.is_published (UI "status"), events.location (UI "place"),
 // events.status = 'published' for public events.
-import { defaultForm, defaultSettings } from "@/lib/club-defaults";
+import { defaultForm, defaultSettings, defaultWebsites } from "@/lib/club-defaults";
 import { activitiesFor } from "@/lib/data";
 import { fmtDateTime, isoToLocal } from "@/lib/dates";
 import { isClubLogoPath } from "@/lib/storage/paths";
@@ -155,6 +155,11 @@ function toActivities(v: unknown): Activity[] {
   );
 }
 
+/** Fills in a club's known website (club-defaults) when none is saved yet. */
+function withDefaultWebsite(slug: string, s: Socials): Socials {
+  return s.website.trim() ? s : { ...s, website: defaultWebsites[slug] ?? "" };
+}
+
 function toSocials(v: unknown): Socials {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Socials>;
   return { facebook: str(o.facebook), instagram: str(o.instagram), website: str(o.website), youtube: str(o.youtube) };
@@ -231,7 +236,7 @@ export function toProfile(r: ClubRow): ClubProfile {
     theme: themes.includes(r.theme as CoverTheme) ? (r.theme as CoverTheme) : "blue",
     requirements: r.requirements ?? [],
     activities,
-    socials: toSocials(r.socials),
+    socials: withDefaultWebsite(r.slug, toSocials(r.socials)),
   };
 }
 

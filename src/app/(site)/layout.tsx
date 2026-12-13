@@ -1,12 +1,22 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import NavProgress from "@/components/NavProgress";
+import { getDict } from "@/i18n/server";
 
-export default function SiteLayout({ children }: { children: React.ReactNode }) {
+/** Public-site chrome: skip link, click-feedback progress bar, fixed glass header, footer. Native scrolling (no smooth-scroll layer). */
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const t = await getDict();
   return (
-    <div className="flex min-h-screen flex-col">
+    <>
+      <a href="#main" className="sr-only z-[95] rounded-full bg-brand px-4 py-2 font-bold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        {t.nav.skip}
+      </a>
+      <NavProgress />
       <Header />
-      <main className="flex-1">{children}</main>
-      <Footer />
-    </div>
+      <div className="flex min-h-screen flex-col overflow-x-clip pt-[72px]">
+        <main id="main" className="flex-1">{children}</main>
+        <Footer />
+      </div>
+    </>
   );
 }

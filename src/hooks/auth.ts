@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserClient } from "@/lib/supabase/lazy-client";
 import { loginAction, signupAction } from "@/lib/actions/auth";
 import { useAuthStore } from "@/providers/auth-provider";
 import type { LoginRoleT, LoginValuesT, SignupValuesT } from "@/types/auth";
@@ -81,7 +81,7 @@ export function useLogout() {
     if (inFlight.current) return false;
     inFlight.current = true;
     try {
-      const { error } = await createClient().auth.signOut({ scope: "local" });
+      const { error } = await (await loadBrowserClient()).auth.signOut({ scope: "local" });
       if (error) throw error;
       setAuthState(null, null);
       router.refresh();

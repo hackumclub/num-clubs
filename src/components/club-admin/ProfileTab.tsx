@@ -45,7 +45,7 @@ export default function ProfileTab() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logo} alt="" className="size-10 rounded-lg object-cover" />
               ) : (
-                <span className="grid size-10 place-items-center rounded-lg bg-[#2c2c2c] font-semibold">{p.name[0]}</span>
+                <span className="grid size-10 place-items-center rounded-lg bg-brand font-semibold">{p.name[0]}</span>
               )}
             </span>
             <span className="text-xs font-bold uppercase tracking-[0.16em] text-white/70">{p.category} · {p.school}</span>

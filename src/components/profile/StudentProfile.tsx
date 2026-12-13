@@ -8,7 +8,8 @@ import ClubLogo from "@/components/ClubLogo";
 import EventCard from "@/components/EventCard";
 import Reveal from "@/components/Reveal";
 import { cancelRegistrationAction, withdrawApplicationAction } from "@/lib/actions/club-public";
-import { applicationStateMeta, statusMeta } from "@/lib/club-ops";
+import { applicationStateMeta } from "@/lib/club-ops";
+import { useT } from "@/i18n/client";
 import { fmtDay } from "@/lib/dates";
 import type { Club, EventWithClub, MemberStatus, MyApplication } from "@/types/club";
 import { EmptyState, SectionTitle, StatTile } from "./ui";
@@ -19,6 +20,8 @@ export default function StudentProfile({ applications, clubs, registrations, com
   applications: MyApplication[]; clubs: MyClub[]; registrations: EventWithClub[]; compact?: boolean;
 }) {
   const router = useRouter();
+  const T = useT();
+  const t = T.profile;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const shownApps = applications.filter((a) => a.state !== "withdrawn");
@@ -29,28 +32,28 @@ export default function StudentProfile({ applications, clubs, registrations, com
   async function run(id: string, fn: () => Promise<{ ok: boolean; error?: string }>) {
     setBusy(id);
     setError("");
-    const res = await fn().catch(() => ({ ok: false, error: "Сервертэй холбогдож чадсангүй." }));
+    const res = await fn().catch(() => ({ ok: false, error: t.network }));
     setBusy(null);
-    if (!res.ok) setError(res.error ?? "Алдаа гарлаа.");
+    if (!res.ok) setError(res.error ?? t.error);
     else router.refresh();
   }
 
   if (compact && !shownApps.length && !clubs.length && !registrations.length) return null;
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-16 px-6 py-14 md:py-20">
+    <div className="mx-auto max-w-[1200px] space-y-14 px-5 py-12 sm:px-6 md:space-y-16 md:py-16">
       {!compact && (
         <Reveal className="grid grid-cols-3 gap-3 md:gap-4">
-          <StatTile label="Миний клуб" value={clubs.length} />
-          <StatTile label="Удахгүй эвент" value={upcoming.length} />
-          <StatTile label="Хүлээгдэж буй хүсэлт" value={waiting} />
+          <StatTile label={t.myClubs} value={clubs.length} />
+          <StatTile label={t.upcoming} value={upcoming.length} />
+          <StatTile label={t.pending} value={waiting} />
         </Reveal>
       )}
       {error && <p role="alert" className="notice-error rounded-2xl p-4 text-sm">{error}</p>}
 
       {(shownApps.length > 0 || !compact) && (
         <section>
-          <SectionTitle kicker="ЭЛСЭХ ХҮСЭЛТ" title="Миний хүсэлтүүд." />
+          <SectionTitle kicker={t.requestsKicker} title={t.requestsTitle} />
           {shownApps.length ? (
             <Reveal className="surface divide-y divide-line">
               {shownApps.map((a) => (
@@ -58,56 +61,56 @@ export default function StudentProfile({ applications, clubs, registrations, com
                   <ClubLogo club={{ name: a.clubName, logo: a.clubLogo }} size={40} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/clubs/${a.clubSlug}`} className="font-semibold hover:underline">{a.clubName}</Link>
-                    <p className="text-xs text-mute">Илгээсэн: {fmtDay(a.submittedAt)}</p>
+                    <p className="text-xs text-mute">{t.sent(fmtDay(a.submittedAt))}</p>
                   </div>
                   {a.state === "pending" && (
                     <button type="button" disabled={busy === a.id} onClick={() => void run(a.id, () => withdrawApplicationAction(a.id))} className="link-btn">
-                      Буцаах
+                      {t.withdraw}
                     </button>
                   )}
-                  <span className={`pill ${applicationStateMeta[a.state].pill}`}>{applicationStateMeta[a.state].label}</span>
+                  <span className={`pill ${applicationStateMeta[a.state].pill}`}>{T.appState[a.state]}</span>
                 </div>
               ))}
             </Reveal>
           ) : (
-            <EmptyState text="Та одоогоор анкет илгээгээгүй байна." href="/clubs" cta="Клуб хайх" />
+            <EmptyState text={t.noApps} href="/clubs" cta={t.findClub} />
           )}
         </section>
       )}
 
       {(clubs.length > 0 || !compact) && (
         <section>
-          <SectionTitle kicker="ГИШҮҮНЧЛЭЛ" title="Миний клубууд." href="/clubs" linkLabel="Клуб хайх" />
+          <SectionTitle kicker={t.membershipKicker} title={t.myClubsTitle} href="/clubs" linkLabel={t.findClub} />
           {clubs.length ? (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
               {clubs.map((c) => (
-                <ClubCard key={c.id} club={c} note={`${c.memberRole} · ${statusMeta[c.memberStatus as MemberStatus]?.label ?? c.memberStatus}`} />
+                <ClubCard key={c.id} club={c} note={`${c.memberRole} · ${T.memberStatus[c.memberStatus as MemberStatus] ?? c.memberStatus}`} />
               ))}
             </div>
           ) : (
-            <EmptyState text="Та одоогоор ямар ч клубт элсээгүй байна." href="/clubs" cta="Клуб хайх" />
+            <EmptyState text={t.noClubs} href="/clubs" cta={t.findClub} />
           )}
         </section>
       )}
 
       {(registrations.length > 0 || !compact) && (
         <section>
-          <SectionTitle kicker="КАЛЕНДАРЬ" title="Бүртгүүлсэн эвентүүд." href="/events" linkLabel="Бүх эвентүүд" />
+          <SectionTitle kicker={t.calendarKicker} title={t.registrationsTitle} href="/events" linkLabel={t.allEvents} />
           {registrations.length ? (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               {registrations.map((e) => (
                 <div key={e.id} className="flex flex-col gap-2">
                   <EventCard event={e} registered />
                   {e.startsAt >= now && (
                     <button type="button" disabled={busy === e.id} onClick={() => void run(e.id, () => cancelRegistrationAction(e.id))} className="link-btn self-start">
-                      Бүртгэл цуцлах
+                      {t.cancelRegistration}
                     </button>
                   )}
                 </div>
               ))}
             </div>
           ) : (
-            <EmptyState text="Бүртгүүлсэн эвент алга." href="/events" cta="Эвент хайх" />
+            <EmptyState text={t.noRegistrations} href="/events" cta={t.findEvent} />
           )}
         </section>
       )}

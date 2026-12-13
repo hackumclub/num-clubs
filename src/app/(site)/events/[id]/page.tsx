@@ -13,10 +13,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function EventPage({ params }: Params) {
   const { id } = await params;
-  const event = await getEvent(id);
+  // One round: none of these depend on each other (isRegistered answers false when signed out).
+  const [event, ctx, upcoming, registered] = await Promise.all([getEvent(id), getSignedInUser(), listEvents(true), isRegistered(id)]);
   if (!event) notFound();
-  const [ctx, upcoming] = await Promise.all([getSignedInUser(), listEvents(true)]);
-  const registered = ctx ? await isRegistered(id) : false;
   const name = typeof ctx?.user.user_metadata?.full_name === "string" ? ctx.user.user_metadata.full_name : "";
 
   return (

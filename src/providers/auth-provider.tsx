@@ -14,7 +14,7 @@ import {
   type AuthStore,
   type AuthStoreApi,
 } from "@/stores/auth.store";
-import { createClient } from "@/lib/supabase/client";
+import { loadBrowserClient } from "@/lib/supabase/lazy-client";
 import { getAuthStateAction } from "@/lib/actions/auth";
 import type { UserAccessT } from "@/types/auth";
 
@@ -38,11 +38,14 @@ export function AuthProvider({
   }, [initialUser, initialAccess, store]);
 
   useEffect(() => {
-    const supabase = createClient();
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let unsubscribe = () => {};
+    // Roles are rechecked when the user comes back to the tab, but at most once a minute (each check is a server round trip).
+    let lastCheck = Date.now();
 
     function refreshAccess() {
+      lastCheck = Date.now();
       const revision = store.getState().revision;
       void getAuthStateAction()
         .then((snapshot) => {
@@ -58,22 +61,32 @@ export function AuthProvider({
         });
     }
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "INITIAL_SESSION") return;
-      clearTimeout(timer);
-      if (!session) {
-        store.getState().setAuthState(null, null);
-        return;
-      }
-      store.getState().setCurrentUser(session.user);
-      // Run outside the synchronous Supabase auth callback.
-      timer = setTimeout(refreshAccess, 0);
+    // Listen for sign-in/out (also from other tabs). The client is loaded once the page is idle, so it never delays
+    // the first paint or hydration.
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1));
+    idle(() => {
+      void loadBrowserClient().then((supabase) => {
+        if (!active) return;
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((event, session) => {
+          if (event === "INITIAL_SESSION") return;
+          clearTimeout(timer);
+          if (!session) {
+            store.getState().setAuthState(null, null);
+            return;
+          }
+          store.getState().setCurrentUser(session.user);
+          // Run outside the synchronous Supabase auth callback.
+          timer = setTimeout(refreshAccess, 0);
+        });
+        unsubscribe = () => subscription.unsubscribe();
+      });
     });
 
-    // Recheck revoked/changed roles when returning to the app.
+    // Recheck revoked/changed roles when returning to the app (throttled; signed-out visitors have nothing to check).
     const onFocus = () => {
+      if (!store.getState().currentUser || Date.now() - lastCheck < 60_000) return;
       clearTimeout(timer);
       timer = setTimeout(refreshAccess, 0);
     };
@@ -82,7 +95,7 @@ export function AuthProvider({
     return () => {
       active = false;
       clearTimeout(timer);
-      subscription.unsubscribe();
+      unsubscribe();
       window.removeEventListener("focus", onFocus);
     };
   }, [store]);

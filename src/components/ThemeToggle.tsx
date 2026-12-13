@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useSyncExternalStore } from "react"
+import { useT } from "@/i18n/client"
 
 type Theme = "light" | "dark"
 
@@ -42,6 +43,7 @@ export default function ThemeToggle({
   compact?: boolean
 }) {
   const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme)
+  const t = useT()
 
   // Keep the <html> class in step with the current theme.
   useEffect(() => {
@@ -54,15 +56,20 @@ export default function ThemeToggle({
     <button
       type="button"
       onClick={toggle}
-      aria-label={
-        theme === "light"
-          ? "Харанхуй горим идэвхжүүлэх"
-          : "Цайвар горим идэвхжүүлэх"
-      }
+      aria-label={theme === "light" ? t.theme.toDark : t.theme.toLight}
       aria-pressed={theme === "dark"}
       className={`theme-toggle ${compact ? "theme-toggle-compact" : ""}`}
     >
-      <span aria-hidden="true">{theme === "light" ? "◐" : "☀"}</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]">
+        {theme === "light" ? (
+          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+        ) : (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </>
+        )}
+      </svg>
       {!compact && <span>{theme === "light" ? "Dark" : "Light"}</span>}
     </button>
   )

@@ -48,7 +48,7 @@ export default function AdminDashboard({ clubs, lookups, eventCount }: { clubs: 
             <Stat label="Ангилал" value={lookups.categories.length} />
             <Stat label="Арга хэмжээ" value={eventCount} />
           </div>
-          <div className="rounded-lg border border-line bg-white p-6">
+          <div className="surface p-6">
             <h2 className="mb-4 font-semibold">Сургуулиар гишүүд</h2>
             {lookups.schools.map((s) => {
               const n = clubs.filter((c) => c.school === s).reduce((a, c) => a + c.members, 0);

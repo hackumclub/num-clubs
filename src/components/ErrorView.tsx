@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { useT } from "@/i18n/client";
 
 /** Shown by error.tsx when a page can't load its data (for example Supabase is down or not set up yet). */
 export default function ErrorView({ error, retry }: { error: unknown; retry: () => void }) {
+  const t = useT().error;
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -12,18 +14,18 @@ export default function ErrorView({ error, retry }: { error: unknown; retry: () 
 
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center gap-4 px-5 py-24 text-center">
-      <p className="text-2xl font-semibold">Хуудсыг ачаалж чадсангүй</p>
-      <p className="text-mute">Түр хүлээгээд дахин оролдоно уу. Асуудал үргэлжилбэл сайтын админд мэдэгдэнэ үү.</p>
+      <p className="font-display text-2xl font-black">{t.title}</p>
+      <p className="text-mute">{t.text}</p>
       {process.env.NODE_ENV === "development" && (
-        <p className="rounded-xl bg-wash p-4 text-left text-sm text-mute">
-          <b className="text-ink">Хөгжүүлэгчид:</b> {message}
+        <p className="rounded-2xl bg-wash p-4 text-left text-sm text-mute">
+          <b className="text-ink">{t.dev}</b> {message}
           <br />
-          Supabase дээр <code>supabase/migrations</code>-ийн SQL ажиллуулсан эсэхээ шалгана уу (supabase/README.md).
+          {t.devHint}
         </p>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={() => retry()} className="btn">Дахин оролдох</button>
-        <Link href="/" className="btn-ghost">Нүүр хуудас</Link>
+        <button type="button" onClick={() => retry()} className="btn">{t.retry}</button>
+        <Link href="/" className="btn-ghost">{t.home}</Link>
       </div>
     </div>
   );

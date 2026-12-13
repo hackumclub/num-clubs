@@ -14,17 +14,21 @@ import {
   getMyRegistrations,
   listEvents,
 } from "@/lib/clubs/queries";
+import { getDict } from "@/i18n/server";
 
-export const metadata: Metadata = { title: "Профайл", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getDict()).meta.profile, robots: { index: false } };
+}
 
 export default async function Profile() {
-  const { user, access } = await readAuthState();
+  const [{ user, access }, T] = await Promise.all([readAuthState(), getDict()]);
+  const t = T.profile;
   const profile = toProfileUser(user, access);
   if (!user || !access || !profile)
     return (
-      <div className="px-5 py-32 text-center">
-        <p className="text-xl">Профайл харахын тулд нэвтэрнэ үү.</p>
-        <Link href="/sign-in?next=/profile" className="btn mt-6">Нэвтрэх</Link>
+      <div className="px-5 py-28 text-center">
+        <p className="font-display text-2xl font-black">{t.signInPrompt}</p>
+        <Link href="/sign-in?next=/profile" className="btn mt-6">{t.signIn}</Link>
       </div>
     );
 
@@ -35,7 +39,7 @@ export default async function Profile() {
     const [clubs, events] = await Promise.all([getClubsByIds("all"), listEvents()]);
     return (
       <>
-        <ProfileHero user={profile} subtitle="Системийн админ · бүх клубыг удирдана" chips={[user.email ?? ""]} actions={[{ href: "/admin", label: "Админ самбар" }, { href: "/clubs", label: "Клубүүд" }]} />
+        <ProfileHero user={profile} subtitle={t.adminSubtitle} chips={[user.email ?? ""]} actions={[{ href: "/admin", label: T.nav.adminDash }, { href: "/clubs", label: T.nav.clubs }]} />
         <AdminProfile clubs={clubs} events={events} />
       </>
     );
@@ -52,9 +56,9 @@ export default async function Profile() {
       <>
         <ProfileHero
           user={profile}
-          subtitle={club ? `${club.name}-ийн удирдлага` : "Клубын удирдлага"}
-          chips={club ? [club.school, `${club.members} гишүүн`, `${club.founded} оноос`].filter(Boolean) : []}
-          actions={[{ href: "/club-admin", label: "Клубын самбар" }, ...(club ? [{ href: `/clubs/${club.slug}`, label: "Клубын хуудас" }] : [])]}
+          subtitle={club ? t.management(club.name) : t.managementGeneric}
+          chips={club ? [club.school, t.membersCount(club.members), T.club.since(club.founded)].filter(Boolean) : []}
+          actions={[{ href: "/club-admin", label: T.nav.clubDash }, ...(club ? [{ href: `/clubs/${club.slug}`, label: t.clubPage }] : [])]}
         />
         {club && state && <PresidentProfile club={club} state={state} />}
         <StudentProfile applications={applications} clubs={myClubs} registrations={registrations} compact />
@@ -66,9 +70,9 @@ export default async function Profile() {
     <>
       <ProfileHero
         user={profile}
-        subtitle={myClubs.length ? `${myClubs.length} клубын гишүүн` : "Клубт нэгдээгүй байна"}
+        subtitle={myClubs.length ? t.memberOf(myClubs.length) : t.notJoined}
         chips={[studentCode, user.email ?? ""].filter(Boolean)}
-        actions={[{ href: "/clubs", label: "Клуб хайх" }, { href: "/events", label: "Эвентүүд" }]}
+        actions={[{ href: "/clubs", label: t.findClub }, { href: "/events", label: t.events }]}
       />
       <StudentProfile applications={applications} clubs={myClubs} registrations={registrations} />
     </>

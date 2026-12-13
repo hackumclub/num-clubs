@@ -3,37 +3,38 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ApplyForm from "@/components/ApplyForm";
 import { getSignedInUser } from "@/lib/auth/access";
-import { applicationStateMeta } from "@/lib/club-ops";
-import { getMyApplicationFor, getPublicClub } from "@/lib/clubs/queries";
+import { getClubId, getMyApplicationFor, getPublicClub } from "@/lib/clubs/queries";
 import { fmtDay, todayLocal } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
-import type { Answer } from "@/types/club";
+import type { Answer, MyApplication } from "@/types/club";
+import { getDict } from "@/i18n/server";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const club = await getPublicClub((await params).id);
-  return club ? { title: `${club.profile.name} — элсэлтийн анкет`, robots: { index: false } } : {};
+  return club ? { title: (await getDict()).meta.apply(club.profile.name), robots: { index: false } } : {};
 }
 
 export default async function ApplyPage({ params }: Params) {
   const { id: slug } = await params;
-  const club = await getPublicClub(slug);
+  // The applicant's status needs only the club id, so it is fetched alongside the club instead of after it.
+  const [club, ctx, T, [mine, member]] = await Promise.all([getPublicClub(slug), getSignedInUser(), getDict(), myStatus(slug)]);
   if (!club) notFound();
   const back = `/clubs/${club.slug}`;
-  const ctx = await getSignedInUser();
+  const t = T.apply;
 
   const header = (
     <div className="text-center">
-      <p className="eyebrow">JOIN / {club.profile.category}</p>
-      <h1 className="mt-3 text-[clamp(2.7rem,7vw,4.5rem)] font-black leading-none tracking-[-0.07em]">Нэгдээрэй.</h1>
-      <p className="mt-4 text-xl text-mute">{club.profile.name}</p>
+      <p className="eyebrow">{t.kicker(club.profile.category)}</p>
+      <h1 data-in="1" className="mt-2 font-display text-[clamp(36px,6vw,60px)] font-black leading-none">{t.titleA}<mark className="kw">{t.titleB}</mark>.</h1>
+      <p className="mt-3 text-lg font-bold text-mute">{club.profile.name}</p>
     </div>
   );
 
-  const message = (title: string, text: string, action: React.ReactNode = <Link href={back} className="btn-ghost mt-6">Клуб руу буцах</Link>) => (
-    <div className="w-full rounded-2xl bg-white p-10 text-center">
-      <p className="text-2xl font-semibold">{title}</p>
+  const message = (title: string, text: string, action: React.ReactNode = <Link href={back} className="btn-ghost mt-6">{t.back}</Link>) => (
+    <div className="form-panel w-full p-8 text-center md:p-10">
+      <p className="font-display text-2xl font-black">{title}</p>
       <p className="mt-2 text-mute">{text}</p>
       {action}
     </div>
@@ -45,31 +46,28 @@ export default async function ApplyPage({ params }: Params) {
 
   if (closed) {
     body = message(
-      "Элсэлт түр хаалттай",
-      form.deadline && form.deadline < todayLocal()
-        ? `Анкет хүлээн авах хугацаа ${form.deadline.replaceAll("-", ".")}-нд дууссан.`
-        : "Клуб одоогоор шинэ гишүүн авахгүй байна. Мэдэгдлийг клубын хуудаснаас хараарай.",
+      t.closedTitle,
+      form.deadline && form.deadline < todayLocal() ? t.deadlinePassed(form.deadline.replaceAll("-", ".")) : t.notRecruiting,
     );
   } else if (!ctx) {
     body = message(
-      "Эхлээд нэвтэрнэ үү",
-      "Анкет илгээхийн тулд оюутны бүртгэлээрээ нэвтэрнэ. Ингэснээр хариуг профайл хуудаснаасаа харах боломжтой.",
+      t.signInTitle,
+      t.signInText,
       <div className="mt-6 flex justify-center gap-2">
-        <Link href={`/sign-in?next=${encodeURIComponent(`${back}/apply`)}`} className="btn">Нэвтрэх</Link>
-        <Link href={`/sign-up?next=${encodeURIComponent(`${back}/apply`)}`} className="btn-ghost">Бүртгүүлэх</Link>
+        <Link href={`/sign-in?next=${encodeURIComponent(`${back}/apply`)}`} className="btn">{T.nav.signIn}</Link>
+        <Link href={`/sign-up?next=${encodeURIComponent(`${back}/apply`)}`} className="btn-ghost">{T.nav.signUp}</Link>
       </div>,
     );
   } else {
-    const [mine, member] = await Promise.all([getMyApplicationFor(club.id), isMember(club.id)]);
     if (member) {
-      body = message("Та энэ клубын гишүүн байна", "Дахин анкет бөглөх шаардлагагүй.");
+      body = message(t.memberTitle, t.memberText);
     } else if (mine && mine.state !== "no") {
       body = message(
-        `Анкет илгээсэн: ${applicationStateMeta[mine.state].label}`,
-        `Та ${fmtDay(mine.submittedAt)}-нд анкет илгээсэн. Хариуг профайл хуудаснаасаа харна уу.`,
+        t.sentTitle(T.appState[mine.state]),
+        t.sentText(fmtDay(mine.submittedAt)),
         <div className="mt-6 flex justify-center gap-2">
-          <Link href="/profile" className="btn">Профайл</Link>
-          <Link href={back} className="btn-ghost">Клуб руу буцах</Link>
+          <Link href="/profile" className="btn">{t.profile}</Link>
+          <Link href={back} className="btn-ghost">{t.back}</Link>
         </div>,
       );
     } else {
@@ -87,12 +85,19 @@ export default async function ApplyPage({ params }: Params) {
 
   return (
     <div className="form-page">
-      <div className="mx-auto flex max-w-[680px] flex-col items-center gap-6">
+      <div className="mx-auto flex max-w-[640px] flex-col items-center gap-6">
         {header}
         {body}
       </div>
     </div>
   );
+}
+
+/** The visitor's application and membership for this club; only needs the club id. */
+async function myStatus(slug: string): Promise<[MyApplication | null, boolean]> {
+  const [id, user] = await Promise.all([getClubId(slug), getSignedInUser()]);
+  if (!id || !user) return [null, false];
+  return Promise.all([getMyApplicationFor(id), isMember(id)]);
 }
 
 async function isMember(clubId: string) {

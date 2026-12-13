@@ -4,9 +4,12 @@ import Reveal from "@/components/Reveal";
 import { attendees, meetingCounts, memberCount } from "@/lib/club-ops";
 import type { Club, ClubState } from "@/types/club";
 import { SectionTitle, StatTile } from "./ui";
+import { getDict } from "@/i18n/server";
 
 /** Summary of the club this person runs. Decisions are made in the club dashboard. */
-export default function PresidentProfile({ club, state: s }: { club: Club; state: ClubState }) {
+export default async function PresidentProfile({ club, state: s }: { club: Club; state: ClubState }) {
+  const T = await getDict();
+  const t = T.profile;
   const now = new Date().toISOString();
   const upcoming = s.events.filter((e) => e.startsAt >= now).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const pending = s.applications.filter((a) => a.state === "pending");
@@ -16,30 +19,30 @@ export default function PresidentProfile({ club, state: s }: { club: Club; state
   const avg = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-16 px-6 pt-14 md:pt-20">
-      <Reveal className="surface flex flex-col gap-6 p-6 md:flex-row md:items-center md:p-8">
+    <div className="mx-auto max-w-[1200px] space-y-14 px-5 pt-12 sm:px-6 md:space-y-16 md:pt-16">
+      <Reveal className="surface flex flex-col gap-5 p-5 md:flex-row md:items-center md:p-7">
         <ClubLogo club={club} size={72} />
         <div className="flex-1">
-          <p className="eyebrow">МИНИЙ УДИРДАЖ БУЙ КЛУБ</p>
-          <h2 className="mt-2 text-3xl font-black tracking-[-0.04em]">{club.name}</h2>
+          <p className="eyebrow">{t.myClubKicker}</p>
+          <h2 className="mt-2 font-display text-2xl font-black md:text-3xl">{club.name}</h2>
           {club.desc && <p className="mt-2 max-w-[60ch] text-mute">{club.desc}</p>}
         </div>
         <div className="flex flex-wrap gap-2 md:flex-col">
-          <Link href="/club-admin" className="btn !py-2">Клубын самбар</Link>
-          <Link href={`/clubs/${club.slug}`} className="btn-ghost !py-2">Нийтийн хуудас</Link>
+          <Link href="/club-admin" className="btn h-11 !py-0">{T.nav.clubDash}</Link>
+          <Link href={`/clubs/${club.slug}`} className="btn-ghost h-11 !py-0">{t.publicPage}</Link>
         </div>
       </Reveal>
 
       <Reveal className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <StatTile label="Гишүүд" value={memberCount(s)} note={`${active} идэвхтэй`} />
-        <StatTile label="Шинэ хүсэлт" value={pending.length} note={s.form.open ? "Элсэлт нээлттэй" : "Элсэлт хаалттай"} />
-        <StatTile label="Удахгүй эвент" value={upcoming.length} />
-        <StatTile label="Дундаж ирц" value={avg === null ? "—" : `${avg}%`} note="Сүүлийн хурлууд" />
+        <StatTile label={t.members} value={memberCount(s)} note={t.activeCount(active)} />
+        <StatTile label={t.newRequests} value={pending.length} note={s.form.open ? t.recruitOpen : t.recruitClosed} />
+        <StatTile label={t.upcoming} value={upcoming.length} />
+        <StatTile label={t.avgAttendance} value={avg === null ? "—" : `${avg}%`} note={t.recentMeetings} />
       </Reveal>
 
       <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
         <section>
-          <SectionTitle kicker="ЭЛСЭЛТ" title="Шинэ хүсэлтүүд." href="/club-admin#requests" linkLabel="Шийдвэрлэх" />
+          <SectionTitle kicker={t.admissionKicker} title={t.newRequestsTitle} href="/club-admin#requests" linkLabel={t.decide} />
           <div className="space-y-3">
             {pending.slice(0, 4).map((r) => {
               const why = r.answers.find((a) => a.core === "motivation");
@@ -51,12 +54,12 @@ export default function PresidentProfile({ club, state: s }: { club: Club; state
                 </Reveal>
               );
             })}
-            {!pending.length && <p className="surface p-6 text-center text-sm text-mute">Шийдвэрлэх хүсэлт алга.</p>}
+            {!pending.length && <p className="surface p-6 text-center text-sm text-mute">{t.noRequests}</p>}
           </div>
         </section>
 
         <section>
-          <SectionTitle kicker="КЛУБЫН ЭВЕНТҮҮД" title="Удахгүй." href="/club-admin#events" linkLabel="Эвент нэмэх" />
+          <SectionTitle kicker={t.clubEventsKicker} title={t.soonTitle} href="/club-admin#events" linkLabel={t.addEvent} />
           <Reveal className="surface divide-y divide-line">
             {upcoming.map((e) => {
               const pct = Math.min(100, Math.round((e.taken / e.seats) * 100));
@@ -68,14 +71,14 @@ export default function PresidentProfile({ club, state: s }: { club: Club; state
                   </div>
                   <div className="mt-3 flex items-center gap-3">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-wash">
-                      <div className="h-full rounded-full bg-[#2858d9]" style={{ width: `${pct}%` }} />
+                      <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
                     </div>
                     <p className="w-20 text-right text-xs text-mute">{e.taken}/{e.seats}</p>
                   </div>
                 </Link>
               );
             })}
-            {!upcoming.length && <p className="p-6 text-center text-sm text-mute">Удахгүй болох эвент алга.</p>}
+            {!upcoming.length && <p className="p-6 text-center text-sm text-mute">{t.noUpcoming}</p>}
           </Reveal>
         </section>
       </div>

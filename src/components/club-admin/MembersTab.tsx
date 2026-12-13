@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   addMemberAction,
   removeMembersAction,
@@ -19,7 +19,9 @@ import { ConfirmButton, Empty, Field, LinesEditor, NoAccess, Panel } from "./ui"
 
 type Filter = MemberStatus | "current" | "attention";
 type Sort = "default" | "name" | "attendance" | "joined";
-const PAGE = 60;
+// Rows rendered at first; "show more" adds the next batch. Each row carries two or three dropdowns, so a long first
+// page made the tab slow to open.
+const PAGE = 40;
 
 export default function MembersTab() {
   const { s, clubId, slug, lookups, can, mutate, autosave } = useClub();
@@ -32,13 +34,15 @@ export default function MembersTab() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [panel, setPanel] = useState<"add" | "roles" | null>(null);
   const [limit, setLimit] = useState(PAGE);
+  // The list follows a deferred copy of the search text, so typing stays instant while the table catches up.
+  const query = useDeferredValue(q);
 
   const stats = useMemo(() => new Map(s.members.map((m) => [m.id, memberAttendance(s.meetings, m.id)])), [s.members, s.meetings]);
   const needsAttention = (m: Member) => (m.status === "active" || m.status === "probation") && (stats.get(m.id)?.missedInRow ?? 0) >= 3;
   const attention = s.members.filter(needsAttention);
 
   const list = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const term = query.trim().toLowerCase();
     const out = s.members.filter(
       (m) =>
         (filter === "current" ? m.status !== "left" : filter === "attention" ? needsAttention(m) : m.status === filter) &&
@@ -51,7 +55,7 @@ export default function MembersTab() {
     return out;
     // needsAttention only reads `stats`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.members, filter, role, q, sort, stats]);
+  }, [s.members, filter, role, query, sort, stats]);
 
   const applyPatch = (m: Member, patch: Partial<Member>): Member => {
     const next = { ...m, ...patch };
@@ -85,15 +89,31 @@ export default function MembersTab() {
   };
   const addMember = (m: Member) => void mutate((st) => ({ ...st, members: [m, ...st.members] }), () => addMemberAction(clubId, m));
 
-  if (!can("members.manage")) return <NoAccess what="Гишүүдийн жагсаалт" />;
-
-  const allShownSelected = list.length > 0 && list.slice(0, limit).every((m) => selected.has(m.id));
   const toggle = (id: string) => setSelected((cur) => {
     const next = new Set(cur);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     return next;
   });
+
+  // Rows get one stable object whose methods call the latest handlers, so memo() can skip rows that didn't change.
+  const latest = useRef({ setMembers, toggle, editMember, removeMembers, setExpanded });
+  // Runs after every render on purpose (the handlers are new each render); it only stores them, it never sets state.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    latest.current = { setMembers, toggle, editMember, removeMembers, setExpanded };
+  });
+  const rowActions = useMemo<RowActions>(() => ({
+    setMembers: (ids, patch) => latest.current.setMembers(ids, patch),
+    toggle: (id) => latest.current.toggle(id),
+    editMember: (id, patch) => latest.current.editMember(id, patch),
+    removeMembers: (ids) => latest.current.removeMembers(ids),
+    setExpanded: (id) => latest.current.setExpanded(id),
+  }), []);
+
+  if (!can("members.manage")) return <NoAccess what="Гишүүдийн жагсаалт" />;
+
+  const allShownSelected = list.length > 0 && list.slice(0, limit).every((m) => selected.has(m.id));
 
   function exportCsv() {
     downloadCsv(`gishuud-${slug}.csv`, [
@@ -186,7 +206,7 @@ export default function MembersTab() {
                     aria-label="Бүгдийг сонгох"
                     checked={allShownSelected}
                     onChange={() => setSelected(allShownSelected ? new Set() : new Set(list.slice(0, limit).map((m) => m.id)))}
-                    className="accent-[#2c2c2c]"
+                    className="accent-[#0a0a0a]"
                   />
                 </th>
                 <th className="px-3 py-3 font-normal">Нэр</th>
@@ -199,78 +219,20 @@ export default function MembersTab() {
               </tr>
             </thead>
             <tbody>
-              {list.slice(0, limit).map((m) => {
-                const att = stats.get(m.id);
-                const warn = needsAttention(m);
-                const isOpen = expanded === m.id;
-                return (
-                  <Fragment key={m.id}>
-                    <tr className={`border-b border-line ${selected.has(m.id) ? "bg-wash" : "hover:bg-wash/60"}`}>
-                      <td className="py-2.5 pl-4">
-                        <input type="checkbox" aria-label={`${m.name} сонгох`} checked={selected.has(m.id)} onChange={() => toggle(m.id)} className="accent-[#2c2c2c]" />
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <p className="font-semibold">{m.name}</p>
-                        <p className="text-xs text-mute">{m.studentId}</p>
-                      </td>
-                      <td className="px-3 py-2.5 text-mute">{m.school} · {m.year}</td>
-                      <td className="px-3 py-2.5">
-                        <select value={m.role} onChange={(e) => setMembers([m.id], { role: e.target.value })} aria-label={`${m.name}-ийн үүрэг`} className="input input-sm !w-auto !py-1.5">
-                          {!roles.includes(m.role) && <option>{m.role}</option>}
-                          {roles.map((r) => <option key={r}>{r}</option>)}
-                        </select>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex flex-col items-start gap-1">
-                          <span className="relative inline-flex items-center">
-                          <select
-                            value={m.status}
-                            onChange={(e) => setMembers([m.id], { status: e.target.value as MemberStatus })}
-                            aria-label={`${m.name}-ийн төлөв`}
-                            className={`pill ${statusMeta[m.status].pill} cursor-pointer appearance-none !pr-6 outline-none`}
-                          >
-                            {statusOrder.map((st) => <option key={st} value={st}>{statusMeta[st].label}</option>)}
-                          </select>
-                          <span aria-hidden="true" className="pointer-events-none absolute right-2 text-[10px] opacity-60">▾</span>
-                          </span>
-                          {m.status === "leave" && (
-                            <select value={m.leaveTerm} onChange={(e) => setMembers([m.id], { leaveTerm: e.target.value })} aria-label="Чөлөөний хугацаа" className="bg-transparent text-xs text-mute outline-none">
-                              {!terms.includes(m.leaveTerm) && m.leaveTerm && <option>{m.leaveTerm}</option>}
-                              {terms.map((t) => <option key={t}>{t}</option>)}
-                            </select>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        {att?.rate === null || !att ? (
-                          <span className="text-mute">—</span>
-                        ) : (
-                          <span className="flex items-center gap-2" title={`${att.total} хурлаас ${att.came}-д ирсэн`}>
-                            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-wash">
-                              <span className="block h-full rounded-full" style={{ width: `${att.rate}%`, background: att.rate >= 75 ? "#22a03b" : att.rate >= 50 ? "#e8a317" : "#d64545" }} />
-                            </span>
-                            <span className="tabular-nums">{att.rate}%</span>
-                            {warn && <span title="Сүүлийн 3 хуралд дараалан тасалсан" className="text-[#c27c00]">⚠</span>}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-mute">{m.joinedAt.replaceAll("-", ".")}</td>
-                      <td className="pr-3">
-                        <button type="button" onClick={() => setExpanded(isOpen ? null : m.id)} aria-expanded={isOpen} aria-label="Дэлгэрэнгүй" className="grid size-8 place-items-center rounded-lg text-mute hover:bg-wash hover:text-ink">
-                          {isOpen ? "▴" : "▾"}
-                        </button>
-                      </td>
-                    </tr>
-                    {isOpen && (
-                      <tr className="border-b border-line bg-wash/50">
-                        <td colSpan={8} className="px-4 py-4">
-                          <MemberDetails m={m} terms={terms} schools={lookups.schools} onChange={(patch) => editMember(m.id, patch)} onRemove={() => removeMembers([m.id])} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
+              {list.slice(0, limit).map((m) => (
+                <MemberRow
+                  key={m.id}
+                  m={m}
+                  att={stats.get(m.id)}
+                  warn={needsAttention(m)}
+                  isOpen={expanded === m.id}
+                  isSelected={selected.has(m.id)}
+                  roles={roles}
+                  terms={terms}
+                  schools={lookups.schools}
+                  actions={rowActions}
+                />
+              ))}
             </tbody>
           </table>
           {list.length > limit && (
@@ -285,6 +247,88 @@ export default function MembersTab() {
     </div>
   );
 }
+
+type RowActions = {
+  setMembers: (ids: string[], patch: Pick<Partial<Member>, "status" | "role" | "leaveTerm">) => void;
+  toggle: (id: string) => void;
+  editMember: (id: string, patch: Partial<Member>) => void;
+  removeMembers: (ids: string[]) => void;
+  setExpanded: (id: string | null) => void;
+};
+
+/** One member row (+ its details row when open). memo(): typing in the search or ticking another row doesn't redraw it. */
+const MemberRow = memo(function MemberRow({ m, att, warn, isOpen, isSelected, roles, terms, schools, actions }: {
+  m: Member; att: ReturnType<typeof memberAttendance> | undefined; warn: boolean; isOpen: boolean; isSelected: boolean;
+  roles: string[]; terms: string[]; schools: string[]; actions: RowActions;
+}) {
+  return (
+    <Fragment>
+      <tr className={`border-b border-line ${isSelected ? "bg-wash" : "hover:bg-wash/60"}`}>
+        <td className="py-2.5 pl-4">
+          <input type="checkbox" aria-label={`${m.name} сонгох`} checked={isSelected} onChange={() => actions.toggle(m.id)} className="accent-[#0a0a0a]" />
+        </td>
+        <td className="px-3 py-2.5">
+          <p className="font-semibold">{m.name}</p>
+          <p className="text-xs text-mute">{m.studentId}</p>
+        </td>
+        <td className="px-3 py-2.5 text-mute">{m.school} · {m.year}</td>
+        <td className="px-3 py-2.5">
+          <select value={m.role} onChange={(e) => actions.setMembers([m.id], { role: e.target.value })} aria-label={`${m.name}-ийн үүрэг`} className="input input-sm !w-auto !py-1.5">
+            {!roles.includes(m.role) && <option>{m.role}</option>}
+            {roles.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </td>
+        <td className="px-3 py-2.5">
+          <div className="flex flex-col items-start gap-1">
+            <span className="relative inline-flex items-center">
+              <select
+                value={m.status}
+                onChange={(e) => actions.setMembers([m.id], { status: e.target.value as MemberStatus })}
+                aria-label={`${m.name}-ийн төлөв`}
+                className={`pill ${statusMeta[m.status].pill} cursor-pointer appearance-none !pr-6 outline-none`}
+              >
+                {statusOrder.map((st) => <option key={st} value={st}>{statusMeta[st].label}</option>)}
+              </select>
+              <span aria-hidden="true" className="pointer-events-none absolute right-2 text-[10px] opacity-60">▾</span>
+            </span>
+            {m.status === "leave" && (
+              <select value={m.leaveTerm} onChange={(e) => actions.setMembers([m.id], { leaveTerm: e.target.value })} aria-label="Чөлөөний хугацаа" className="bg-transparent text-xs text-mute outline-none">
+                {!terms.includes(m.leaveTerm) && m.leaveTerm && <option>{m.leaveTerm}</option>}
+                {terms.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            )}
+          </div>
+        </td>
+        <td className="px-3 py-2.5">
+          {att?.rate === null || !att ? (
+            <span className="text-mute">—</span>
+          ) : (
+            <span className="flex items-center gap-2" title={`${att.total} хурлаас ${att.came}-д ирсэн`}>
+              <span className="h-1.5 w-12 overflow-hidden rounded-full bg-wash">
+                <span className="block h-full rounded-full" style={{ width: `${att.rate}%`, background: att.rate >= 75 ? "#00ab84" : att.rate >= 50 ? "#e8a317" : "#d64545" }} />
+              </span>
+              <span className="tabular-nums">{att.rate}%</span>
+              {warn && <span title="Сүүлийн 3 хуралд дараалан тасалсан" className="text-[#c27c00]">⚠</span>}
+            </span>
+          )}
+        </td>
+        <td className="px-3 py-2.5 text-mute">{m.joinedAt.replaceAll("-", ".")}</td>
+        <td className="pr-3">
+          <button type="button" onClick={() => actions.setExpanded(isOpen ? null : m.id)} aria-expanded={isOpen} aria-label="Дэлгэрэнгүй" className="grid size-8 place-items-center rounded-lg text-mute hover:bg-wash hover:text-ink">
+            {isOpen ? "▴" : "▾"}
+          </button>
+        </td>
+      </tr>
+      {isOpen && (
+        <tr className="border-b border-line bg-wash/50">
+          <td colSpan={8} className="px-4 py-4">
+            <MemberDetails m={m} terms={terms} schools={schools} onChange={(patch) => actions.editMember(m.id, patch)} onRemove={() => actions.removeMembers([m.id])} />
+          </td>
+        </tr>
+      )}
+    </Fragment>
+  );
+});
 
 function MemberDetails({ m, terms, schools, onChange, onRemove }: {
   m: Member; terms: string[]; schools: string[]; onChange: (p: Partial<Member>) => void; onRemove: () => void;

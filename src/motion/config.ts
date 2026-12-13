@@ -1,7 +1,7 @@
-// Shared motion vocabulary so every animation feels like the same site.
-export const DUR = { fast: 0.35, base: 0.65, slow: 0.85 } as const;
-export const EASE = { text: "power4.out", ui: "power3.out", inOut: "power2.inOut", pop: "back.out(1.7)", float: "sine.inOut" } as const;
-export const STAGGER = { words: 0.04, lines: 0.08, cards: 0.06 } as const;
+// Shared motion vocabulary. Kept short on purpose: motion should confirm, never make anyone wait.
+export const DUR = { fast: 0.2, base: 0.4, slow: 0.5 } as const;
+export const EASE = { text: "power3.out", ui: "power3.out", inOut: "power2.inOut", pop: "back.out(1.7)", float: "sine.inOut" } as const;
+export const STAGGER = { words: 0.03, lines: 0.05, cards: 0.04 } as const;
 
 /** gsap.matchMedia() conditions. "full" = desktop with a hover pointer; "lite" = touch/mobile; "reduce" = reduced motion. */
 export const MQ = {
@@ -11,5 +11,5 @@ export const MQ = {
   reduce: "(prefers-reduced-motion: reduce)",
 } as const;
 
-/** ScrollTrigger start for "reveal when it enters the viewport". */
-export const REVEAL_START = "top 88%";
+/** True when the element is already on screen at load: it is shown as is, never hidden and re-revealed. */
+export const onScreen = (el: Element) => el.getBoundingClientRect().top < window.innerHeight;

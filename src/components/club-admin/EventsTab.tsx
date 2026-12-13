@@ -98,7 +98,7 @@ export default function EventsTab() {
             {e.desc && <p className="mt-1 line-clamp-2 text-sm text-mute">{e.desc}</p>}
             <div className="mt-3 flex items-center gap-3">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-wash">
-                <div className="h-full rounded-full bg-[#2858d9]" style={{ width: `${pct}%` }} />
+                <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
               </div>
               <span className="text-xs text-mute">{taken}/{e.seats} бүртгэл</span>
             </div>

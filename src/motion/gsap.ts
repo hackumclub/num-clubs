@@ -1,9 +1,8 @@
-// Core GSAP used on every page: gsap, ScrollTrigger and the React hook.
-// Add feature plugins (SplitText, Flip, Draggable…) in their own modules so a page only ships what it imports.
+// Core GSAP used by the motion components: gsap and the React hook. Scroll reveals use IntersectionObserver
+// (motion/inview.ts) rather than ScrollTrigger; Flip lives in its own module (flip.ts).
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
-if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger, useGSAP);
+if (typeof window !== "undefined") gsap.registerPlugin(useGSAP);
 
-export { gsap, ScrollTrigger, useGSAP };
+export { gsap, useGSAP };

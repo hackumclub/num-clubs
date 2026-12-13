@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { visibleQuestions } from "@/lib/club-ops";
 import type { Answer, FormQuestion, QuestionType, RecruitForm } from "@/types/club";
+import { useT } from "@/i18n/client";
 
 const inputType: Partial<Record<QuestionType, string>> = { email: "email", phone: "tel", number: "number", date: "date", url: "url" };
 
@@ -21,6 +22,7 @@ export { visibleQuestions };
 
 /** Renders a club's recruitment form exactly as the president built it. */
 export default function RecruitFormView({ form, onSubmit, preview, initial, submitting, error }: Props) {
+  const t = useT().form;
   const [answers, setAnswers] = useState<Record<string, Answer>>(initial ?? {});
   const [missing, setMissing] = useState<string | null>(null);
   const questions = visibleQuestions(form);
@@ -40,21 +42,21 @@ export default function RecruitFormView({ form, onSubmit, preview, initial, subm
         setMissing(null);
         if (!preview) onSubmit?.(answers);
       }}
-      className="flex w-full flex-col gap-6 rounded-2xl bg-white p-6 md:p-8"
+      className="flex w-full flex-col gap-5 rounded-[24px] border border-line/70 bg-white p-5 shadow-card md:gap-6 md:p-7"
     >
       {(form.intro || form.deadline) && (
         <div className="border-b border-line pb-5 text-sm leading-relaxed text-mute">
           {form.intro && <p>{form.intro}</p>}
-          {form.deadline && <p className="mt-2 font-semibold text-ink">Анкет хүлээн авах эцсийн хугацаа: {form.deadline.replaceAll("-", ".")}</p>}
+          {form.deadline && <p className="mt-2 font-semibold text-ink">{t.deadline(form.deadline.replaceAll("-", "."))}</p>}
         </div>
       )}
       {questions.map((q, i) => (
         <QuestionInput key={q.id} q={q} n={i + 1} value={answers[q.id]} onChange={(v) => set(q.id, v)} invalid={missing === q.id} />
       ))}
-      {!questions.length && <p className="text-center text-sm text-mute">Анкетад асуулт алга.</p>}
+      {!questions.length && <p className="text-center text-sm text-mute">{t.noQuestions}</p>}
       {error && <p role="alert" className="notice-error rounded-xl p-3 text-sm">{error}</p>}
       <button className="btn w-full" disabled={(preview && !questions.length) || submitting}>
-        {preview ? "Хүсэлт илгээх (урьдчилан харах)" : submitting ? "Илгээж байна…" : "Хүсэлт илгээх"}
+        {preview ? t.submitPreview : submitting ? t.submitting : t.submit}
       </button>
     </form>
   );
@@ -63,13 +65,14 @@ export default function RecruitFormView({ form, onSubmit, preview, initial, subm
 function QuestionInput({ q, n, value, onChange, invalid }: {
   q: FormQuestion; n: number; value: Answer | undefined; onChange: (v: Answer) => void; invalid: boolean;
 }) {
+  const t = useT();
   const str = typeof value === "string" ? value : "";
   const list = Array.isArray(value) ? value : [];
   const label = (
-    <span className="flex gap-1 text-base">
+    <span className="flex gap-1 text-[15px] font-semibold">
       <span>{n}.</span>
       <span>
-        {q.label || <span className="text-mute">Нэргүй асуулт</span>}
+        {q.label || <span className="text-mute">{t.form.untitled}</span>}
         {q.required && <span aria-hidden="true" className="ml-0.5 text-[#d64545]">*</span>}
       </span>
     </span>
@@ -83,16 +86,16 @@ function QuestionInput({ q, n, value, onChange, invalid }: {
         <legend className="mb-2">{label}</legend>
         {help}
         {options.map((o) => (
-          <label key={o} className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-4 py-2.5 text-sm transition-colors hover:border-mute has-[:checked]:border-ink">
+          <label key={o} className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-2.5 text-sm transition-colors hover:border-brand/50 has-[:checked]:border-brand has-[:checked]:bg-wash">
             {q.type === "radio" ? (
-              <input type="radio" name={q.id} value={o} checked={str === o} required={q.required} onChange={() => onChange(o)} className="accent-[#2c2c2c]" />
+              <input type="radio" name={q.id} value={o} checked={str === o} required={q.required} onChange={() => onChange(o)} className="accent-[#0a0a0a]" />
             ) : (
-              <input type="checkbox" checked={list.includes(o)} onChange={(e) => onChange(e.target.checked ? [...list, o] : list.filter((x) => x !== o))} className="accent-[#2c2c2c]" />
+              <input type="checkbox" checked={list.includes(o)} onChange={(e) => onChange(e.target.checked ? [...list, o] : list.filter((x) => x !== o))} className="accent-[#0a0a0a]" />
             )}
             {o}
           </label>
         ))}
-        {invalid && <span role="alert" className="text-sm text-[#d64545]">Дор хаяж нэгийг сонгоно уу.</span>}
+        {invalid && <span role="alert" className="text-sm text-[#d64545]">{t.form.pickOne}</span>}
       </fieldset>
     );
 
@@ -105,7 +108,7 @@ function QuestionInput({ q, n, value, onChange, invalid }: {
         <textarea {...common} maxLength={5000} rows={3} className="input resize-y" />
       ) : q.type === "select" ? (
         <select {...common} className="input">
-          <option value="" disabled>Сонгох</option>
+          <option value="" disabled>{t.form.choose}</option>
           {options.map((o) => <option key={o}>{o}</option>)}
         </select>
       ) : (
@@ -115,7 +118,7 @@ function QuestionInput({ q, n, value, onChange, invalid }: {
           type={inputType[q.type] ?? "text"}
           inputMode={q.type === "phone" ? "tel" : undefined}
           pattern={q.type === "phone" ? "[0-9]{8}" : undefined}
-          title={q.type === "phone" ? "8 оронтой утасны дугаар" : undefined}
+          title={q.type === "phone" ? t.register.phoneTitle : undefined}
           placeholder={q.type === "url" ? "https://" : undefined}
           className="input"
         />

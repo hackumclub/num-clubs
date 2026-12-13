@@ -2,6 +2,14 @@ import type { ClubSettings, FormQuestion, QuestionType, RecruitForm } from "@/ty
 
 /* Starting values for a club that hasn't saved its own yet. Everything here is editable. */
 
+/**
+ * Website shown for a club until its president saves one (club page → "Вэбсайт" button, club admin → Profile → Сошиал).
+ * The same value is written to the database by supabase/seed/hackum-website.sql.
+ */
+export const defaultWebsites: Record<string, string> = {
+  "hackum-club": "https://hackum-landing-chi.vercel.app/mn",
+};
+
 export const yearOptions = ["1-р курс", "2-р курс", "3-р курс", "4-р курс", "Магистр", "Доктор"];
 
 export const defaultSettings: ClubSettings = {

@@ -27,9 +27,9 @@ export const statusMeta: Record<MemberStatus, { label: string; pill: string; hin
 };
 export const statusOrder: MemberStatus[] = ["active", "probation", "leave", "inactive", "left"];
 export const statusColor: Record<MemberStatus, string> = {
-  active: "#22a03b",
+  active: "#00ab84",
   probation: "#e8a317",
-  leave: "#2858d9",
+  leave: "#0085ca",
   inactive: "#9aa3b2",
   left: "#d9d9d9",
 };
@@ -63,7 +63,7 @@ export const themes: Record<CoverTheme, { label: string; css: string }> = {
 export function heroBackground(cover: string | undefined, theme: CoverTheme) {
   if (!cover) return { background: themes[theme].css };
   return {
-    backgroundImage: `linear-gradient(180deg, rgb(8 16 48 / 0.35), rgb(8 16 48 / 0.78)), url("${cover}")`,
+    backgroundImage: `linear-gradient(180deg, rgb(0 40 70 / 0.35), rgb(0 30 52 / 0.82)), url("${cover}")`,
     backgroundSize: "cover",
     backgroundPosition: "center",
   };

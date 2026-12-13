@@ -1,215 +1,345 @@
 @import "tailwindcss";
 
+/* Dark mode follows the html.dark class (ThemeToggle), not only the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Design tokens (Hackum-derived): black primary, green and yellow accents. ── */
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-logo: var(--font-leckerli), cursive;
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+  --font-display: var(--font-montserrat), var(--font-nunito), sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-leaf: #00ab84;
+  --color-sun: #e5bf03;
+  --color-paper: #ffffff;
+  --radius-card: 20px;
+  --shadow-soft: 0 1px 2px 0 rgb(0 0 0 / 0.06);
+  --shadow-glow: 0 10px 24px -10px rgb(0 0 0 / 0.5);
 }
 
-/* Colors are not "inline" so utilities like text-ink and border-line read the CSS variable,
-   which html.dark overrides below. */
+/* Colours that change in dark mode are not "inline", so utilities (text-ink, border-line, bg-wash…) read the CSS
+   variable and html.dark can override it below. */
 @theme {
-  --color-ink: #1e1e1e;
-  --color-ink-2: #2c2c2c;
-  --color-mute: #6b6b6b;
-  --color-line: #d9d9d9;
-  --color-wash: #f5f5f5;
+  /* Primary colour: black. In dark mode it flips to near-white (see html.dark). */
+  --color-brand: #0a0a0a;
+  --color-brand-dark: #18181b;
+  --color-brand-deep: #000000;
+  --color-ink: #0a0a0a;
+  --color-ink-2: #0a0a0a;
+  --color-mute: #52525b;
+  --color-muted: #52525b;
+  --color-faint: #71717a;
+  --color-line: #e4e4e7;
+  --color-wash: #f4f4f5;
+  --color-fur: #f4f4f5;
+  --color-card: #ffffff;
+  --color-brand-tint: #ececee;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.04), 0 14px 34px -16px rgb(0 0 0 / 0.28);
 }
 
-html {
-  scrollbar-width: none;
-  scroll-behavior: smooth;
+body { color: var(--color-ink); font-family: var(--font-sans); background: var(--color-fur); -webkit-font-smoothing: antialiased; }
+.font-display { font-family: var(--font-display); }
+@layer base {
+  :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 3px; border-radius: 6px; }
 }
-html:hover,
-html:active {
-  scrollbar-width: thin;
-}
+::selection { background: var(--color-brand); color: #fff; }
 
-body {
-  font-family: var(--font-sans);
-  color: var(--color-ink);
-  background: #fbfbfc;
-  -webkit-font-smoothing: antialiased;
-}
-
+/* ── Dark mode (neutral black/grey) ─────────────────────────────────────────────────────────────────── */
 html.dark {
   color-scheme: dark;
-  --color-ink: #f5f7fb;
-  --color-ink-2: #eaf0ff;
-  --color-mute: #a9b1c1;
-  --color-line: #303644;
-  --color-wash: #20242e;
+  --color-brand: #fafafa;
+  --color-brand-dark: #e4e4e7;
+  --color-brand-deep: #ffffff;
+  --color-ink: #f4f4f5;
+  --color-ink-2: #fafafa;
+  --color-mute: #a1a1aa;
+  --color-muted: #a1a1aa;
+  --color-faint: #8b8b94;
+  --color-line: #2a2a2e;
+  --color-wash: #1f1f22;
+  --color-fur: #0a0a0b;
+  --color-card: #161618;
+  --color-brand-tint: #27272a;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -18px rgb(0 0 0 / 0.8);
 }
-
-html.dark body { background: #11131a; }
-html.dark .bg-white, html.dark .card, html.dark .input, html.dark select { background-color: #191d26 !important; }
-html.dark .bg-wash { background-color: #20242e !important; }
-html.dark .bg-ink-2 { background-color: #eaf0ff !important; color: #121722 !important; }
+html.dark body { background: #0a0a0b; }
+html.dark .bg-white, html.dark .card, html.dark .input, html.dark select { background-color: #161618 !important; }
+html.dark .bg-wash { background-color: #1f1f22 !important; }
+html.dark .bg-ink-2 { background-color: #fafafa !important; color: #0a0a0a !important; }
 html.dark .text-white { color: #fff !important; }
-/* A light chip (bg-ink-2) keeps dark text even when the element also says text-white (selected toggles, active tabs). */
-html.dark .bg-ink-2.text-white, html.dark .dash-tab-active { color: #121722 !important; }
-/* Native checkboxes / radios with a dark accent would vanish on dark backgrounds. */
-html.dark input[type="checkbox"]:not(.appearance-none), html.dark input[type="radio"] { accent-color: #8fb0ff; }
-/* Custom checkboxes (appearance-none, bg-white): keep the edge visible and the checked state filled
-   (the .bg-white override above would otherwise hide it). */
-html.dark input.appearance-none { --tw-ring-color: #4a5366; }
-html.dark input.appearance-none:checked { background-color: #eaf0ff !important; --tw-ring-color: #eaf0ff; }
-/* Members bulk-action bar: a step lighter than the page so it stands out. */
-html.dark .bg-\[\#1f2533\] { background-color: #2b3345 !important; }
-/* Fixed reds used for errors and required marks: lighter on dark backgrounds. */
-html.dark .text-\[\#d64545\] { color: #ff8a8a !important; }
-html.dark .hover\:text-\[\#d64545\]:hover, html.dark .link-btn-danger:hover { color: #ff8a8a !important; }
-html.dark .text-\[\#17692a\] { color: #8ee6a3 !important; }
-html.dark .bg-\[\#e3f9e5\] { background-color: #173523 !important; }
-html.dark .text-\[\#c27c00\], html.dark .text-\[\#a86b00\] { color: #f5cf6b !important; }
+/* A light chip (bg-ink-2 / bg-brand) keeps dark text even when the element also says text-white. */
+html.dark .bg-ink-2.text-white, html.dark .bg-brand.text-white, html.dark .dash-tab-active { color: #0a0a0a !important; }
+html.dark input[type="checkbox"]:not(.appearance-none), html.dark input[type="radio"] { accent-color: #fafafa; }
+html.dark input.appearance-none { --tw-ring-color: #3f3f46; }
+html.dark input.appearance-none:checked { background-color: #fafafa !important; --tw-ring-color: #fafafa; }
+html.dark .bg-\[\#1f2533\] { background-color: #1f1f22 !important; }
+html.dark .text-\[\#d64545\] { color: #ff8f8f !important; }
+html.dark .hover\:text-\[\#d64545\]:hover, html.dark .link-btn-danger:hover { color: #ff8f8f !important; }
+html.dark .text-\[\#17692a\] { color: #2fd3a6 !important; }
+html.dark .bg-\[\#e3f9e5\] { background-color: #0e3d33 !important; }
+html.dark .text-\[\#c27c00\], html.dark .text-\[\#a86b00\] { color: #e5bf03 !important; }
 html.dark .text-\[\#b3b3b3\] { color: var(--color-mute) !important; }
-html.dark .site-header { background: rgb(23 27 36 / 0.84); border-color: rgb(255 255 255 / 0.1); }
-html.dark .btn { background: #eaf0ff; border-color: #eaf0ff; color: #121722; }
-html.dark .btn-ghost { background: #191d26; border-color: #3d4555; }
-html.dark .chip { background: #2e3544; color: #f5f7fb; }
-html.dark .bg-\[\#e4eaff\] { background-color: #1c2541 !important; }
-html.dark .hero-panel { color: #fff; }
-/* White icons sit on bg-ink-2 circles, which turn light in dark mode; dark footer icons sit on a dark footer. */
-html.dark .bg-ink-2 > img, html.dark footer img, html.dark .review-star { filter: invert(1); }
+/* White icons sit on bg-ink-2 circles, which turn light in dark mode. */
+html.dark .bg-ink-2 > img, html.dark .review-star { filter: invert(1); }
 
-/* Status pills: green = approved/active, amber = waiting, grey = declined/closed. */
-.pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 999px; padding: 0.25rem 0.625rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
-.pill::before { content: ""; width: 0.375rem; height: 0.375rem; border-radius: 999px; background: currentColor; }
-.pill-ok { background: #e3f9e5; color: #17692a; }
-.pill-wait { background: #fff4d6; color: #8a5a00; }
-.pill-no { background: var(--color-wash); color: var(--color-mute); }
-html.dark .pill-ok { background: #173523; color: #8ee6a3; }
-html.dark .pill-wait { background: #3a2f12; color: #f5cf6b; }
-/* blue = on leave (чөлөөтэй), outlined grey = left the club */
-.pill-info { background: #e4eaff; color: #1d3fae; }
-.pill-off { background: transparent; color: var(--color-mute); box-shadow: inset 0 0 0 1px var(--color-line); }
-html.dark .pill-info { background: #1c2541; color: #a9bcff; }
+/* Surfaces and buttons — in the components layer so Tailwind utilities on the same element (grid, h-11, px-6…) win. */
+@layer components {
+  /* ── Glass surfaces: frosted, layered ───────────────────────────────────────────────────────────────────── */
+  .glass {
+    background: linear-gradient(145deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.8));
+    border: 1px solid rgb(255 255 255 / 0.9);
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 32px -20px rgb(0 0 0 / 0.35);
+  }
+  .glass-dark {
+    background: linear-gradient(145deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.06));
+    border: 1px solid rgb(255 255 255 / 0.18);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 18px 40px -22px rgb(0 0 0 / 0.6);
+  }
+  .glass-plain { background: transparent; border: 1px solid rgb(255 255 255 / 0.22); }
+  html.dark .glass {
+    background: linear-gradient(145deg, #1c1c1f, #161618);
+    border-color: rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 18px 40px -20px rgb(0 0 0 / 0.8);
+  }
 
-/* Club admin controls */
-.switch { position: relative; display: inline-flex; flex-shrink: 0; width: 2.5rem; height: 1.4rem; border-radius: 999px; background: var(--color-line); transition: background-color 160ms ease; cursor: pointer; }
-.switch::after { content: ""; position: absolute; top: 0.2rem; left: 0.2rem; width: 1rem; height: 1rem; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 160ms ease; }
-.switch[aria-checked="true"] { background: #22a03b; }
-.switch[aria-checked="true"]::after { transform: translateX(1.1rem); }
-.switch:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* Header bar: always glass, firmer once scrolled. */
+  .glass-bar {
+    background: linear-gradient(145deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.5));
+    backdrop-filter: blur(12px);
+    border: 1px solid rgb(255 255 255 / 0.6);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 8px 24px -16px rgb(0 0 0 / 0.25);
+    transition: background 0.35s, box-shadow 0.35s;
+  }
+  .glass-bar[data-scrolled] {
+    background: linear-gradient(145deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.58));
+    box-shadow: inset 0 1px 0 #fff, 0 16px 36px -18px rgb(0 0 0 / 0.35);
+  }
+  html.dark .glass-bar { background: linear-gradient(145deg, rgb(28 28 31 / 0.75), rgb(10 10 11 / 0.6)); border-color: rgb(255 255 255 / 0.1); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 24px -16px rgb(0 0 0 / 0.6); }
+  html.dark .glass-bar[data-scrolled] { background: linear-gradient(145deg, rgb(28 28 31 / 0.92), rgb(10 10 11 / 0.85)); }
 
-.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--color-wash); }
-.seg > button { min-width: 2rem; border-radius: 8px; padding: 0.35rem 0.6rem; font-size: 0.8rem; font-weight: 600; color: var(--color-mute); transition: background-color 120ms ease, color 120ms ease; }
-.seg > button:hover { color: var(--color-ink); }
-.seg > button[aria-pressed="true"] { background: #fff; color: var(--color-ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
-.seg > button.seg-ok[aria-pressed="true"] { background: #17802e; color: #fff; }
-.seg > button.seg-wait[aria-pressed="true"] { background: #b26b00; color: #fff; }
-.seg > button.seg-info[aria-pressed="true"] { background: #2858d9; color: #fff; }
-.seg > button.seg-no[aria-pressed="true"] { background: #c53030; color: #fff; }
-html.dark .seg > button[aria-pressed="true"]:not([class*="seg-"]) { background: #2e3544; }
-html.dark .dash-tab-active { color: #121722 !important; }
+  /* ── Buttons ────────────────────────────────────────────────────────────────────────────────────────────── */
+  /* Plain white pill for blue backgrounds. */
+  .btn-white {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    background: #fff; color: #0a0a0a; font-weight: 700;
+    transition: background-color 0.2s;
+  }
+  .btn-white:hover, .btn-white:focus-visible { background: #ececee; }
+  html.dark .btn-white { color: #0a0a0a; }
 
-.label { display: block; margin-bottom: 0.4rem; font-size: 0.8rem; font-weight: 600; color: var(--color-mute); }
-.input-sm { padding: 0.5rem 0.75rem !important; font-size: 0.875rem !important; }
-.link-btn { font-size: 0.875rem; color: var(--color-mute); transition: color 120ms ease; }
-.link-btn:hover { color: var(--color-ink); }
-.link-btn-danger:hover { color: #d64545; }
-.drop-zone { display: grid; place-items: center; border: 1.5px dashed var(--color-line); border-radius: 16px; color: var(--color-mute); transition: border-color 120ms ease, background-color 120ms ease; cursor: pointer; }
-.drop-zone:hover { border-color: var(--color-mute); background: var(--color-wash); }
-.notice-warn { border: 1px solid #f0d58a; background: #fff8e6; color: #7a5200; }
-.notice-error { border: 1px solid #f2b8b8; background: #fff0f0; color: #9b1c1c; }
-html.dark .notice-warn { border-color: #5a4718; background: #2a2412; color: #f5cf6b; }
-html.dark .notice-error { border-color: #5a2323; background: #2a1515; color: #ffb4b4; }
-/* Status pills that are also <select>s keep their colour in dark mode. */
-html.dark select.pill-ok { background-color: #173523 !important; }
-html.dark select.pill-wait { background-color: #3a2f12 !important; }
-html.dark select.pill-info { background-color: #1c2541 !important; }
-html.dark select.pill-no { background-color: var(--color-wash) !important; }
-html.dark select.pill-off { background-color: transparent !important; }
+  /* Light pill for blue / dark backgrounds: one flat translucent colour, no gradient. */
+  .btn-glass {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    color: #fff; font-weight: 700;
+    background: rgb(255 255 255 / 0.14);
+    border: 1px solid rgb(255 255 255 / 0.35);
+    transition: background-color 0.2s, border-color 0.2s;
+  }
+  .btn-glass:hover, .btn-glass:focus-visible { background: rgb(255 255 255 / 0.24); border-color: rgb(255 255 255 / 0.6); }
 
-.num-badge { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; background: #e4eaff; color: #1d3fae; font-size: 0.875rem; font-weight: 700; }
-html.dark .num-badge { background: #24305a; color: #c9d6ff; }
+  /* White button for light backgrounds. */
+  .btn-glass-light { background: #fff; border: 1px solid var(--color-line); transition: border-color 0.2s; }
+  .btn-glass-light:hover { border-color: var(--color-ink); }
 
-.site-header {
-  background: rgb(255 255 255 / 0.78);
-  border: 1px solid rgb(30 30 30 / 0.08);
-  backdrop-filter: blur(18px) saturate(150%);
-  box-shadow: 0 12px 35px -25px rgb(0 0 0 / 0.48);
+  /* Primary button: flat black (flat near-white in dark mode). */
+  .btn-primary {
+    color: #fff; font-weight: 700; background: #0a0a0a; border: 1px solid #0a0a0a;
+    transition: background-color 0.2s;
+  }
+  .btn-primary:hover, .btn-primary:focus-visible { background: #27272a; }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  html.dark .btn-primary { color: #0a0a0a; background: #fafafa; border-color: #fafafa; }
+  html.dark .btn-primary:hover { background: #e4e4e7; }
+
+  /* Perforated ticket edge: a column of punched holes in the page colour. */
+  .perforation {
+    background-image: radial-gradient(circle at center, var(--color-fur) 5px, transparent 5.5px);
+    background-size: 14px 18px; background-repeat: repeat-y; background-position: center top;
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+
 }
 
-.theme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 0.42rem; min-height: 2.25rem; padding: 0 0.7rem; border: 1px solid var(--color-line); border-radius: 999px; color: var(--color-ink); background: color-mix(in srgb, var(--color-wash) 70%, transparent); font-size: 0.72rem; font-weight: 700; transition: transform 180ms ease, background-color 180ms ease; }
-.theme-toggle:hover { transform: translateY(-1px); background: var(--color-wash); }
-.theme-toggle-compact { width: 2.25rem; padding: 0; font-size: 1rem; }
-
-.page-hero { position: relative; overflow: hidden; color: #fff; background: radial-gradient(circle at 85% 10%, rgb(126 180 255 / 0.8), transparent 28%), linear-gradient(125deg, #122b83, #2654ce 58%, #183797); }
-.page-hero::after { content: ""; position: absolute; width: 26rem; height: 26rem; right: -10rem; bottom: -15rem; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 999px; box-shadow: 0 0 0 4rem rgb(255 255 255 / 0.035), 0 0 0 8rem rgb(255 255 255 / 0.025); }
-.page-hero > * { position: relative; z-index: 1; }
-.page-kicker { color: rgb(255 255 255 / 0.68); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.16em; }
-.surface { border: 1px solid var(--color-line); border-radius: 20px; background: #fff; box-shadow: 0 18px 48px -36px rgb(0 0 0 / 0.42); }
-.form-page { min-height: calc(100vh - 5rem); padding: 4rem 1.25rem; background: radial-gradient(circle at 8% 8%, rgb(212 224 255 / 0.72), transparent 32%), var(--color-wash); }
-.form-panel { border: 1px solid rgb(255 255 255 / 0.48); border-radius: 24px; background: rgb(255 255 255 / 0.84); box-shadow: 0 24px 60px -35px rgb(16 40 111 / 0.46); backdrop-filter: blur(16px); }
-html.dark .surface { background: #191d26; border-color: var(--color-line); box-shadow: none; }
-html.dark .form-page { background: radial-gradient(circle at 8% 8%, rgb(51 72 135 / 0.5), transparent 32%), #11131a; }
-html.dark .form-panel { background: rgb(25 29 38 / 0.9); border-color: #3a4355; }
-
-.hero-panel {
-  background: radial-gradient(circle at 75% 15%, rgb(106 155 255 / 0.82), transparent 24%), radial-gradient(circle at 5% 85%, rgb(94 65 255 / 0.84), transparent 38%), linear-gradient(130deg, #1635a1 0%, #2858d9 48%, #17328e 100%);
+/* ── Motion layer (src/motion, components/motion) ───────────────────────────────────────────────────────── */
+/* Keyword highlight: blue text with an underline that sweeps in once its title has revealed. */
+mark.kw { background: none; color: inherit; position: relative; white-space: nowrap; }
+mark.kw::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0.04em; height: 0.12em; border-radius: 99px;
+  background: linear-gradient(90deg, #00ab84, #e5bf03); transform: scaleX(1); transform-origin: left;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.05s;
 }
-
-.hero-glow { position: absolute; border-radius: 999px; filter: blur(2px); pointer-events: none; }
-.hero-glow-one { width: 35rem; height: 35rem; right: -12rem; bottom: -17rem; background: rgb(174 234 255 / 0.26); }
-.hero-glow-two { width: 21rem; height: 21rem; left: 42%; top: -9rem; background: rgb(255 255 255 / 0.12); }
-
-/* Hero lines start hidden and are revealed by HeroMotion (GSAP). Only hidden when JS can run, so no-JS visitors still see them. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .hero-entrance { visibility: hidden; animation: hero-failsafe 0s 2.5s forwards; }
+  mark.kw::after { transform: scaleX(0); }
+  [data-in] mark.kw::after { transform: scaleX(1); }
 }
-/* Safety net: if JavaScript fails to load, the hero still appears after 2.5s instead of staying hidden. */
-@keyframes hero-failsafe { to { visibility: visible; } }
+.text-white mark.kw, .text-white .kw { color: #c7ff99; }
 
-.hero-button-primary, .hero-button-secondary { display: inline-flex; align-items: center; gap: 0.65rem; border-radius: 999px; padding: 0.9rem 1.4rem; font-size: 0.95rem; font-weight: 700; transition: transform 220ms ease, box-shadow 220ms ease, background-color 220ms ease; }
-.hero-button-primary { color: #15318c; background: #fff; box-shadow: 0 12px 22px -13px rgb(3 17 79 / 0.8); }
-.hero-button-secondary { color: #fff; border: 1px solid rgb(255 255 255 / 0.43); background: rgb(255 255 255 / 0.12); backdrop-filter: blur(10px); }
-.hero-button-primary:hover, .hero-button-secondary:hover { transform: translateY(-2px); box-shadow: 0 16px 28px -14px rgb(3 17 79 / 0.85); }
+/* Roll-over label: the text slides up and an identical copy rolls in from below (transform only). */
+.roll { display: inline-grid; overflow: hidden; vertical-align: top; }
+.roll > * { grid-area: 1 / 1; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.roll > :last-child { transform: translateY(105%); }
+a:hover .roll > :first-child, button:hover .roll > :first-child, a:focus-visible .roll > :first-child { transform: translateY(-105%); }
+a:hover .roll > :last-child, button:hover .roll > :last-child, a:focus-visible .roll > :last-child { transform: translateY(0); }
 
-.hero-orbit { position: absolute; display: none; align-items: center; gap: 0.55rem; border: 1px solid rgb(255 255 255 / 0.18); border-radius: 999px; padding: 0.7rem 1rem; color: rgb(255 255 255 / 0.8); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; background: rgb(11 28 98 / 0.28); backdrop-filter: blur(12px); }
-.hero-orbit span { color: #baff95; font-size: 1.1rem; line-height: 0; }
-.hero-orbit-top { top: 16%; right: 7%; transform: rotate(9deg); }
-.hero-orbit-bottom { right: 34%; bottom: 15%; transform: rotate(-8deg); }
-.hero-club-card { position: absolute; right: 8%; bottom: 12%; display: none; width: 220px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 22px; padding: 1.25rem; color: #fff; background: linear-gradient(140deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.08)); box-shadow: 0 20px 45px -22px rgb(4 16 70 / 0.9); backdrop-filter: blur(14px); transform: rotate(-7deg); }
-@media (min-width: 900px) { .hero-orbit, .hero-club-card { display: flex; } .hero-club-card { display: block; } }
-
-.rotating-word { display: inline-grid; min-width: 5.2ch; color: #c7ff99; font-weight: 700; }
-.rotating-word > span { grid-area: 1 / 1; }
-
-.eyebrow { color: var(--color-mute); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.15em; }
-
+/* Hero entrance: pure CSS, so it plays with the first paint (no waiting for JavaScript or fonts). Lines rise with a
+   small stagger set by --i; 3D stickers pop in just after. Transform/opacity only. */
+@keyframes rise { from { transform: translateY(18px); opacity: 0; } }
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-entrance, [data-rise] { animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
+  [data-sticker] > * { animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .hero-button-primary, .hero-button-secondary { transition: none; }
+  .roll > *, mark.kw::after { transition: none; }
+}
+
+/* Panels, pills and dashboard controls — in the components layer so Tailwind utilities on the same element (grid, h-11, px-6…) win. */
+@layer components {
+  /* ── Hero panels (home hero, page heroes, profile): the blue→violet gradient ──────────────────────────────────────────── */
+  .hero-panel, .page-hero {
+    position: relative; isolation: isolate; overflow: hidden; color: #fff;
+    background:
+      radial-gradient(circle at 75% 15%, rgb(106 155 255 / 0.82), transparent 24%),
+      radial-gradient(circle at 5% 85%, rgb(94 65 255 / 0.84), transparent 38%),
+      linear-gradient(130deg, #1635a1 0%, #2858d9 48%, #17328e 100%);
+  }
+  .page-hero > * { position: relative; z-index: 1; }
+  .page-kicker { color: rgb(255 255 255 / 0.75); font-size: 0.95rem; font-weight: 700; }
+  html.dark .hero-panel, html.dark .page-hero { color: #fff; }
+
+  /* Accent glow: the logo's green and yellow as soft radial gradients (no filter: blur, which was costly to paint). */
+  .brand-glow {
+    position: absolute; pointer-events: none; border-radius: 999px; opacity: 0.55;
+    background: radial-gradient(closest-side at 35% 35%, rgb(0 171 132 / 0.55), transparent), radial-gradient(closest-side at 65% 70%, rgb(229 191 3 / 0.35), transparent);
+  }
+  .hero-glow { position: absolute; border-radius: 999px; pointer-events: none; }
+  .hero-glow-one { width: 35rem; height: 35rem; right: -12rem; bottom: -17rem; background: rgb(174 234 255 / 0.2); }
+  .hero-glow-two { width: 21rem; height: 21rem; left: 42%; top: -9rem; background: rgb(255 255 255 / 0.12); }
+
+  /* Old hero button names now draw the Hackum pills (used by ProfileHero and older markup). */
+  .hero-button-primary, .hero-button-secondary { display: inline-flex; align-items: center; gap: 0.6rem; border-radius: 999px; padding: 0.9rem 1.6rem; font-size: 0.95rem; font-weight: 700; }
+  .hero-button-primary { color: #0a0a0a; background: #fff; transition: background-color 0.2s; }
+  .hero-button-primary:hover { background: #ececee; }
+  .hero-button-secondary {
+    color: #fff; border: 1px solid rgb(255 255 255 / 0.35); background: rgb(255 255 255 / 0.14); transition: background-color 0.2s, border-color 0.2s;
+  }
+  .hero-button-secondary:hover { background: rgb(255 255 255 / 0.24); border-color: rgb(255 255 255 / 0.6); }
+  html.dark .hero-button-primary { color: #0a0a0a; }
+
+  .eyebrow { color: var(--color-mute); font-size: 0.95rem; font-weight: 700; }
+
+  /* Brand-blue dashboard sidebar (the footer/join-band gradient, in a column). */
+  .dash-chrome {
+    color: #fff;
+    background: radial-gradient(90% 38% at 100% 0%, rgb(82 82 91 / 0.45), transparent 70%), linear-gradient(180deg, #27272a 0%, #111113 55%, #000 100%);
+  }
+
+  /* Page backdrop for forms: the page colour with soft brand glows. */
+  .form-page {
+    min-height: calc(100vh - 5rem); padding: 4rem 1.25rem;
+    background: radial-gradient(60% 45% at 100% 0%, rgb(0 0 0 / 0.05), transparent 70%), radial-gradient(45% 40% at 0% 100%, rgb(0 171 132 / 0.08), transparent 70%), var(--color-fur);
+  }
+  .form-panel { border-radius: 28px; }
+  .form-panel:not(.glass) {
+    border: 1px solid var(--color-line); background: var(--color-card);
+    box-shadow: var(--shadow-card);
+  }
+  .surface { border: 1px solid var(--color-line); border-radius: 22px; background: var(--color-card); box-shadow: var(--shadow-card); }
+  html.dark .surface { border-color: var(--color-line); }
+
+  /* ── Status pills: green = approved/active, amber = waiting, grey = declined/closed ─────────────────────── */
+  .pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+  .pill::before { content: ""; width: 0.375rem; height: 0.375rem; border-radius: 999px; background: currentColor; }
+  .pill-ok { background: #e1f5ee; color: #00785c; }
+  .pill-wait { background: #fbf3cf; color: #7a5f00; }
+  .pill-no { background: var(--color-wash); color: var(--color-mute); }
+  .pill-info { background: #e0f1fa; color: #005b8c; }
+  .pill-off { background: transparent; color: var(--color-mute); box-shadow: inset 0 0 0 1px var(--color-line); }
+  html.dark .pill-ok { background: #0e3d33; color: #2fd3a6; }
+  html.dark .pill-wait { background: #33361c; color: #e5bf03; }
+  html.dark .pill-info { background: #1e2a3a; color: #93c5fd; }
+
+  /* ── Dashboard controls ─────────────────────────────────────────────────────────────────────────────────── */
+  .switch { position: relative; display: inline-flex; flex-shrink: 0; width: 2.5rem; height: 1.4rem; border-radius: 999px; background: var(--color-line); transition: background-color 160ms ease; cursor: pointer; }
+  .switch::after { content: ""; position: absolute; top: 0.2rem; left: 0.2rem; width: 1rem; height: 1rem; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 160ms ease; }
+  .switch[aria-checked="true"] { background: #0a0a0a; }
+  html.dark .switch[aria-checked="true"] { background: #00ab84; }
+  .switch[aria-checked="true"]::after { transform: translateX(1.1rem); }
+  .switch:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Segmented control: a soft tinted track with a raised chip. */
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: #ececee; }
+  .seg > button { min-width: 2rem; border-radius: 999px; padding: 0.4rem 0.85rem; font-size: 0.82rem; line-height: 1.25rem; text-align: center; font-weight: 700; color: var(--color-mute); transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+  .seg > button:hover { color: var(--color-ink); }
+  .seg > button[aria-pressed="true"] { background: #fff; color: var(--color-brand-deep); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 4px 10px -4px rgb(0 0 0 / 0.2); }
+  .seg > button.seg-ok[aria-pressed="true"] { background: #00856a; color: #fff; }
+  .seg > button.seg-wait[aria-pressed="true"] { background: #9c7f00; color: #fff; }
+  .seg > button.seg-info[aria-pressed="true"] { background: #006ba3; color: #fff; }
+  .seg > button.seg-no[aria-pressed="true"] { background: #c42b2b; color: #fff; }
+  html.dark .seg { background: #111113; }
+  html.dark .seg > button[aria-pressed="true"]:not([class*="seg-"]) { background: #3f3f46; color: #fafafa; }
+
+  .label { display: block; margin-bottom: 0.4rem; font-size: 0.8rem; font-weight: 700; color: var(--color-mute); }
+  .input-sm { padding: 0.5rem 0.75rem !important; font-size: 0.875rem !important; }
+  .link-btn { font-size: 0.875rem; color: var(--color-mute); transition: color 120ms ease; }
+  .link-btn:hover { color: var(--color-brand); }
+  .link-btn-danger:hover { color: #c42b2b; }
+  .drop-zone { display: grid; place-items: center; border: 1.5px dashed var(--color-line); border-radius: 18px; color: var(--color-mute); transition: border-color 120ms ease, background-color 120ms ease; cursor: pointer; }
+  .drop-zone:hover { border-color: var(--color-brand); background: var(--color-brand-tint); }
+  .notice-warn { border: 1px solid #f0dc8a; background: #fbf3cf; color: #7a5f00; }
+  .notice-error { border: 1px solid #f2b8b8; background: #fdeceb; color: #9b1c1c; }
+  html.dark .notice-warn { border-color: #5a4f18; background: #2e2c17; color: #e5bf03; }
+  html.dark .notice-error { border-color: #5a2323; background: #2e1a1a; color: #ffb4b4; }
+  html.dark select.pill-ok { background-color: #0e3d33 !important; }
+  html.dark select.pill-wait { background-color: #33361c !important; }
+  html.dark select.pill-info { background-color: #1e2a3a !important; }
+  html.dark select.pill-no { background-color: var(--color-wash) !important; }
+  html.dark select.pill-off { background-color: transparent !important; }
+
+  .num-badge { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; background: #0a0a0a; color: #fff; font-family: var(--font-display); font-size: 0.875rem; font-weight: 900; }
+  html.dark .num-badge { background: #fafafa; color: #0a0a0a; }
+
+  .theme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 0.42rem; min-height: 2.25rem; padding: 0 0.7rem; border-radius: 999px; color: var(--color-ink); background: rgb(255 255 255 / 0.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7); font-size: 0.72rem; font-weight: 700; transition: background-color 180ms ease, color 180ms ease; }
+  .theme-toggle:hover { background: #fff; }
+  .theme-toggle-compact { width: 2.25rem; padding: 0; font-size: 1rem; }
+  .theme-toggle { box-sizing: border-box; height: 2.25rem; }
+  html.dark .theme-toggle { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+  html.dark .theme-toggle:hover { background: rgb(255 255 255 / 0.16); color: #fff; }
+  .dash-chrome .theme-toggle { color: #fff; background: rgb(255 255 255 / 0.14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.26); }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
   .card-lift:hover, .theme-toggle:hover { transform: none; }
-}
-
-::selection {
-  background: var(--color-ink);
-  color: #fff;
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
 }
 
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-line bg-white px-4 py-3 text-base text-ink placeholder:text-mute transition-colors hover:border-mute focus:border-ink focus:outline-none;
+    @apply w-full rounded-xl border border-line bg-white px-4 py-2.5 text-[15px] leading-6 text-ink placeholder:text-faint transition-[border-color,box-shadow] hover:border-[#a1a1aa] focus:border-brand focus:shadow-[0_0_0_4px_rgb(0_0_0/0.08)] focus:outline-none;
   }
+  /* Primary action: a flat black pill. */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink-2 bg-ink-2 px-4 py-3 text-base font-normal text-white transition-colors hover:bg-black active:scale-[0.99] disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[#0a0a0a] bg-[#0a0a0a] px-5 py-2.5 text-[15px] leading-6 font-bold text-white transition-colors active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
   }
+  .btn:hover:not(:disabled) { background-color: #27272a; }
+  /* Secondary action: a light glass pill. */
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-3 text-base text-ink transition-colors hover:border-ink;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-[15px] leading-6 font-bold text-ink transition-colors hover:border-brand hover:text-brand-deep;
   }
   .chip {
-    @apply inline-flex items-center rounded-lg bg-ink-2 px-2 py-1 text-xs text-white;
+    @apply inline-flex items-center rounded-full bg-brand-tint px-2.5 py-1 text-xs font-bold text-brand-deep;
   }
   .card {
-    @apply rounded-2xl border border-line bg-white transition-[transform,box-shadow,border-color] hover:border-ink/20 hover:shadow-[0_18px_36px_-24px_rgba(0,0,0,0.3)];
+    @apply rounded-[22px] border border-line/70 bg-white transition-[transform,box-shadow,border-color] duration-300 hover:border-brand/25;
+    box-shadow: var(--shadow-card);
   }
+  .card:hover { box-shadow: 0 24px 50px -18px rgb(0 0 0 / 0.3); }
 }
+html.dark .btn { color: #0a0a0a; background: #fafafa; border-color: #fafafa; }
+html.dark .btn:hover:not(:disabled) { background: #e4e4e7; }
+html.dark .btn-ghost { background: #161618; border-color: #3f3f46; color: #f4f4f5; }
+html.dark .btn-ghost:hover { border-color: #fafafa; color: #fff; }
+html.dark .card:hover { box-shadow: 0 24px 50px -18px rgb(0 0 0 / 0.8); }
 
 .card-lift:hover { transform: translateY(-4px); }

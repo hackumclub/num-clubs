@@ -9,17 +9,17 @@ import { loginAction } from "@/lib/actions/auth";
 import { useSignup } from "@/hooks/auth";
 
 import { useAuthStore } from "@/providers/auth-provider";
+import Split from "@/components/motion/Split";
+import { useT } from "@/i18n/client";
 
-const roles: { id: LoginRoleT; label: string }[] = [
-  { id: "student", label: "Оюутан" },
-  { id: "club_admin", label: "Клубын ерөнхийлөгч" },
-];
+const roles: LoginRoleT[] = ["student", "club_admin"];
 
 // Only same-site paths: "/clubs/x/apply" yes, "//evil.com" or "https://…" no.
 const safeNext = (next?: string) => (next && /^\/(?![/\\])/.test(next) ? next : undefined);
 
 export default function AuthForm({ mode, confirmationError = false, next: rawNext }: { mode: "in" | "up"; confirmationError?: boolean; next?: string }) {
   const up = mode === "up";
+  const t = useT().auth;
   const next = safeNext(rawNext);
   const signupFlow = useSignup(next);
   const setAuthState = useAuthStore((state) => state.setAuthState);
@@ -77,7 +77,7 @@ export default function AuthForm({ mode, confirmationError = false, next: rawNex
       router.refresh();
     } catch {
       setError("root", {
-        message: "Холболтын алдаа гарлаа. Дахин оролдоно уу.",
+        message: t.network,
       });
       router.refresh();
     } finally {
@@ -86,32 +86,35 @@ export default function AuthForm({ mode, confirmationError = false, next: rawNex
   }
 
   return (
-    <div className="bg-wash px-5 py-16">
-      <h1 className="text-center text-5xl font-bold tracking-[-0.96px]">
-        {up ? "Бүртгүүлэх" : "Нэвтрэх"}
-      </h1>
+    <div className="form-page relative overflow-hidden">
+      <div className="mx-auto max-w-[480px] text-center">
+        <p className="eyebrow">{up ? t.oneAccount : t.welcomeBack}</p>
+        <Split as="h1" mode="lines" hero className="mt-2 font-display text-[clamp(34px,5vw,52px)] font-black leading-none">
+          {up ? t.signUp : t.signIn}
+        </Split>
+      </div>
       <form
-        className="mx-auto mt-8 flex w-full max-w-[480px] flex-col gap-6 rounded-lg bg-white p-6"
+        className="form-panel relative mx-auto mt-8 flex w-full max-w-[440px] flex-col gap-4 p-5 sm:p-7"
         onSubmit={(event) => {
           void handleSubmit(onSubmit)(event);
         }}
       >
         <fieldset>
-          <legend className="mb-2 text-sm text-mute">Эрх</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-wash p-1">
+          <legend className="label">{t.role}</legend>
+          <div className="seg grid w-full grid-cols-2">
             {roles.map((r) => (
               <button
-                key={r.id}
+                key={r}
                 type="button"
-                aria-pressed={(up ? "student" : role) === r.id}
-                disabled={isSubmitting || (up && r.id !== "student")}
+                aria-pressed={(up ? "student" : role) === r}
+                disabled={isSubmitting || (up && r !== "student")}
                 onClick={() => {
-                  setRole(r.id);
+                  setRole(r);
                   clearErrors("root");
                 }}
-                className={`rounded-md px-2 py-2 text-sm transition-colors ${(up ? "student" : role) === r.id ? "bg-ink-2 text-white" : "hover:bg-line"}`}
+                className="!py-2 disabled:opacity-40"
               >
-                {r.label}
+                {r === "student" ? t.student : t.president}
               </button>
             ))}
           </div>
@@ -120,34 +123,34 @@ export default function AuthForm({ mode, confirmationError = false, next: rawNex
           <input
             autoComplete="name"
             maxLength={100}
-            {...register("name", { required: up ? "Нэрээ оруулна уу." : false })}
+            {...register("name", { required: up ? t.nameRequired : false })}
             required
-            placeholder="Нэр"
-            aria-label="Нэр"
+            placeholder={t.name}
+            aria-label={t.name}
             className="input"
           />
         )}
         <input
           type="email"
           required
-          placeholder="И-мэйл"
-          aria-label="И-мэйл"
+          placeholder={t.email}
+          aria-label={t.email}
           className="input"
           id="email"
           autoComplete="email"
           aria-invalid={Boolean(errors.email)}
           aria-describedby={errors.email ? "email-error" : undefined}
           {...register("email", {
-            required: "Имэйлээ оруулна уу.",
+            required: t.emailRequired,
             pattern: {
               value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-              message: "Имэйлийн хэлбэр буруу байна.",
+              message: t.emailInvalid,
             },
           })}
         />
 
         {errors.email && (
-          <p id="email-error" role="alert">
+          <p id="email-error" role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">
             {errors.email.message}
           </p>
         )}
@@ -155,10 +158,10 @@ export default function AuthForm({ mode, confirmationError = false, next: rawNex
         {up && (
           <input
             maxLength={50}
-            {...register("code", { required: up ? "Оюутны кодоо оруулна уу." : false })}
+            {...register("code", { required: up ? t.codeRequired : false })}
             required
-            placeholder="Оюутны код"
-            aria-label="Оюутны код"
+            placeholder={t.code}
+            aria-label={t.code}
             className="input"
           />
         )}
@@ -166,19 +169,19 @@ export default function AuthForm({ mode, confirmationError = false, next: rawNex
           type={show ? "text" : "password"}
           required
           minLength={up ? 8 : undefined}
-          placeholder="Нууц үг"
-          aria-label="Нууц үг"
+          placeholder={t.password}
+          aria-label={t.password}
           className="input"
           id="password"
           autoComplete={up ? "new-password" : "current-password"}
           aria-invalid={Boolean(errors.password)}
           aria-describedby={errors.password ? "password-error" : undefined}
           {...register("password", {
-            required: "Нууц үгээ оруулна уу.",
+            required: t.passwordRequired,
           })}
         />
         {errors.password && (
-          <p id="password-error" role="alert">
+          <p id="password-error" role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">
             {errors.password.message}
           </p>
         )}
@@ -190,52 +193,52 @@ export default function AuthForm({ mode, confirmationError = false, next: rawNex
             minLength={8}
             autoComplete="new-password"
             {...register("confirmPassword", {
-              required: up ? "Нууц үгээ давтан оруулна уу." : false,
-              validate: (value) => !up || value === getValues("password") || "Давтан нууц үг таарахгүй байна.",
+              required: up ? t.confirmRequired : false,
+              validate: (value) => !up || value === getValues("password") || t.mismatch,
             })}
-            placeholder="Нууц үг давтах"
-            aria-label="Нууц үг давтах"
+            placeholder={t.confirm}
+            aria-label={t.confirm}
             className="input"
           />
         )}
 
-        <div className="flex items-center justify-between text-base">
+        <div className="flex items-center justify-between gap-3 text-[15px]">
           <label className="flex cursor-pointer items-center gap-3">
             <input
               type="checkbox"
               checked={show}
               onChange={() => setShow(!show)}
-              className="size-4 appearance-none rounded bg-white ring-1 ring-line checked:bg-ink-2 checked:ring-ink-2"
+              className="size-4 appearance-none rounded bg-white ring-1 ring-line checked:bg-brand checked:ring-brand"
             />
-            Нууц үг харах
+            {t.show}
           </label>
           {!up && (
-            <button type="button" className="text-mute hover:text-ink">
-              Нууц үг сэргээх
+            <button type="button" className="text-sm font-semibold text-mute hover:text-brand">
+              {t.reset}
             </button>
           )}
         </div>
 
-        {up && <p className="text-sm text-mute">Шинэ бүртгэл оюутны эрхтэй байна. Клубийн эрхийг админ олгоно.</p>}
-        {errors.name && <p role="alert">{errors.name.message}</p>}
-        {errors.code && <p role="alert">{errors.code.message}</p>}
-        {errors.confirmPassword && <p role="alert">{errors.confirmPassword.message}</p>}
-        {errors.root && <p role="alert">{errors.root.message}</p>}
-        {up && signupFlow.error && <p role="alert">{signupFlow.error}</p>}
+        {up && <p className="text-sm text-mute">{t.newNote}</p>}
+        {errors.name && <p role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">{errors.name.message}</p>}
+        {errors.code && <p role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">{errors.code.message}</p>}
+        {errors.confirmPassword && <p role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">{errors.confirmPassword.message}</p>}
+        {errors.root && <p role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">{errors.root.message}</p>}
+        {up && signupFlow.error && <p role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">{signupFlow.error}</p>}
         {up && signupFlow.message && <p role="status" className="text-sm text-mute">{signupFlow.message}</p>}
-        {confirmationError && <p role="alert">Баталгаажуулах холбоос хүчингүй эсвэл хугацаа дууссан байна. Баталгаажуулсан бол нэвтэрнэ үү. Үгүй бол шинэ баталгаажуулах холбоос авах шаардлагатай.</p>}
+        {confirmationError && <p role="alert" className="text-sm font-semibold text-[#c42b2b] dark:text-[#ff8f8f]">{t.confirmationError}</p>}
 
         <button className="btn w-full" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? (up ? "Бүртгүүлж байна..." : "Нэвтэрч байна...") : up ? "Бүртгүүлэх" : "Нэвтрэх"}
+          {isSubmitting ? (up ? t.signingUp : t.signingIn) : up ? t.signUp : t.signIn}
         </button>
 
         <p className="text-center text-sm text-mute">
-          {up ? "Бүртгэлтэй юу? " : "Бүртгэлгүй юу? "}
+          {up ? t.haveAccount : t.noAccount}{" "}
           <Link
             href={`${up ? "/sign-in" : "/sign-up"}${next ? `?next=${encodeURIComponent(next)}` : ""}`}
-            className="text-ink underline"
+            className="font-bold text-brand-dark underline underline-offset-4"
           >
-            {up ? "Нэвтрэх" : "Бүртгүүлэх"}
+            {up ? t.signIn : t.signUp}
           </Link>
         </p>
       </form>
